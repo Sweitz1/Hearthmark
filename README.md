@@ -4,7 +4,24 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.1 is the embroidery release:
+Version 0.3 adds pictures, patterns and materials:
+
+- **Pictures up to 8K.** Bring in photos and scans up to 7680 px. Place one under the design as a
+  see-through **picture to trace over**, move and resize it, and **extract a design** from it at any
+  time: color areas, or stitch lines from a line drawing.
+- **Save pictures at HD, 4K or 8K**, of the artwork or of the stitches.
+- **Seed patterns.** Grow a repeating pattern from a seed, pick the child you like and keep
+  breeding. Keep favorites in pattern books, share them as short codes, save them as pictures or
+  16-bit height maps, and turn them into stitch areas.
+- **Materials library.** 24 realistic surfaces drawn by Hearthmark that work offline (leathers,
+  suede, velvets, linen, denim, felt, hammered brass and copper, brushed pewter, cast bronze, oak,
+  walnut, cork, 3D-print layers, casting sand), shown with light and shadow. Online, browse the
+  free CC0 libraries [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com)
+  and download materials from 1K to 8K into *My materials* (`~/Hearthmark/Materials`). Fill shapes
+  with a material, turn it into stitch areas, trace over it, or save its height map for leather
+  and 3D work. The source and license of each downloaded material are kept with it.
+
+Version 0.1 was the embroidery release:
 
 - **Start from what you want to make.** The start screen has big cards: *Embroider it*,
   *Just draw*, and *Open a design*. Leather, 3D printing and casting cards are there, marked

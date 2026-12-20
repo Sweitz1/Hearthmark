@@ -175,13 +175,17 @@ def design_svg(design):
            '<title>%s</title>' % _esc(design.name)]
     defs = []
     for s in design.shapes:
-        if s.pattern and s.is_area:
+        if design.has_tile(s):
             import base64
-            from . import patterns, render
-            png = base64.b64encode(render.png_bytes(patterns.image(s.pattern, 256))).decode()
+            if s.material:
+                mime, data = "image/jpeg", design.textures[s.material["key"]]
+            else:
+                from . import patterns, render
+                mime, data = "image/png", render.png_bytes(patterns.image(s.pattern, 256))
             defs.append('<pattern id="pat-%s" patternUnits="userSpaceOnUse" width="%.3f" height="%.3f">'
-                        '<image href="data:image/png;base64,%s" width="%.3f" height="%.3f"/></pattern>' % (
-                            s.id, s.pattern_size, s.pattern_size, png, s.pattern_size, s.pattern_size))
+                        '<image href="data:%s;base64,%s" width="%.3f" height="%.3f"/></pattern>' % (
+                            s.id, s.pattern_size, s.pattern_size, mime, base64.b64encode(data).decode(),
+                            s.pattern_size, s.pattern_size))
     if defs:
         out.append("<defs>" + "".join(defs) + "</defs>")
     for s in design.shapes:
@@ -192,7 +196,7 @@ def design_svg(design):
                 for ring in [p.exterior, *p.interiors]:
                     pts = list(ring.coords)
                     d.append("M" + " L".join("%.3f %.3f" % pt for pt in pts) + " Z")
-            fill = "url(#pat-%s)" % s.id if s.pattern else s.color
+            fill = "url(#pat-%s)" % s.id if design.has_tile(s) else s.color
             out.append('<path id="%s" fill="%s" fill-rule="evenodd" d="%s"/>' % (s.id, fill, " ".join(d)))
         else:
             lines = [g] if g.geom_type == "LineString" else list(getattr(g, "geoms", []))

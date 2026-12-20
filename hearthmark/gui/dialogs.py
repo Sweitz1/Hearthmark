@@ -390,6 +390,14 @@ typed text, or shapes you draw with the tools on the left.</li>
 It can make color areas from it, make stitch lines from a line drawing, or just place it
 under your design so you can draw over it. The <b>Picture to trace over</b> panel changes
 how see-through it is, moves it, resizes it, and can extract a design from it later.</p>
+<h3>Seed patterns and materials</h3>
+<p><b>Seed patterns</b> grows a pattern: pick the child you like best and keep going.
+<b>Materials</b> shows realistic surfaces: leather, suede, velvet, linen, denim, felt, brass,
+pewter, wood, cork, 3D print layers and casting sand are built in and work offline.
+With an internet connection you can also browse two free libraries, ambientCG and Poly Haven
+(CC0, free for any use), and download materials up to 8K into <i>My materials</i>.
+Select a shape first, then fill it with the material (in a drawing) or turn it into stitch
+areas (in embroidery). A material can also be the picture you trace over.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

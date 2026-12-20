@@ -37,3 +37,39 @@ def test_window_open_stitch_undo(tmp_path, monkeypatch):
     w.dirty = False
     w.close()
     app.processEvents()
+
+
+def test_materials_dialog_fill(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from shapely.geometry import Point
+    from hearthmark.gui import materials_dialog as MD
+    from hearthmark.gui.app import MainWindow
+    from hearthmark.model import Design, Shape
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+    def wait(cond, t=30):
+        end = time.time() + t
+        while time.time() < end and not cond():
+            app.processEvents()
+            time.sleep(0.02)
+
+    def fake_exec(self):
+        self.library.setCurrentIndex(0)          # built-in, works offline
+        wait(lambda: not self.jobs)
+        self.grid.setCurrentRow(0)
+        wait(lambda: self.maps is not None)
+        self.action = "fill"
+        return 1
+    monkeypatch.setattr(MD.MaterialDialog, "exec", fake_exec)
+    w = MainWindow()
+    w.new_design(Design(name="Draw", hoop="8x8"), "draw")
+    w.add_shapes([Shape(geometry=Point(100, 100).buffer(40))], "x")
+    w.work.canvas.select_ids({w.design.shapes[0].id})
+    w.open_materials()
+    assert w.design.shapes[0].material
+    w.undo.undo()
+    w.undo.redo()
+    assert w.design.has_tile(w.design.shapes[0])
+    w.dirty = False
+    w.close()

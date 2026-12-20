@@ -42,7 +42,8 @@ class Shape:
     name: str = ""
     id: str = field(default_factory=new_id)
     pattern: dict = None                # a seed pattern recipe used as the fill (see patterns.py)
-    pattern_size: float = 25.0          # size of one pattern tile, mm
+    pattern_size: float = 25.0          # size of one pattern or material tile, mm
+    material: dict = None               # {"key", "name", "credit"}: a material picture in Design.textures
 
     @property
     def is_area(self):
@@ -52,6 +53,7 @@ class Shape:
         return {"id": self.id, "name": self.name, "color": self.color, "stitch": self.stitch,
                 "angle": self.angle, "line_width": self.line_width,
                 "pattern": self.pattern, "pattern_size": self.pattern_size,
+                "material": self.material,
                 "geometry": mapping(self.geometry)}
 
     @classmethod
@@ -60,7 +62,7 @@ class Shape:
                    stitch=d.get("stitch", "auto"), angle=float(d.get("angle", 45.0)),
                    line_width=float(d.get("line_width", 0.0)), name=d.get("name", ""),
                    id=d.get("id") or new_id(), pattern=d.get("pattern"),
-                   pattern_size=float(d.get("pattern_size", 25.0)))
+                   pattern_size=float(d.get("pattern_size", 25.0)), material=d.get("material"))
 
     def copy(self):
         return Shape.from_json(json.loads(json.dumps(self.to_json())))
@@ -80,6 +82,7 @@ class Design:
     # design.json; the picture itself is stored once in the file as underlay.png/.jpg.
     underlay: dict = None                # {"key", "x", "y", "width", "opacity", "visible"} in mm
     underlay_image: bytes = None         # encoded picture (PNG or JPEG), never in design.json
+    textures: dict = field(default_factory=dict)   # material key -> JPEG tile, stored as textures/<key>.jpg
 
     # ---- geometry helpers -------------------------------------------------
     def bounds(self):
@@ -152,6 +155,27 @@ class Design:
             s.color = mapping_.get(s.color.lower(), s.color)
         self.assign_needles()
 
+    # ---- fills made of pictures (seed patterns and materials) --------------
+    def material_keys(self):
+        return {s.material["key"] for s in self.shapes if s.material and s.material.get("key")}
+
+    def has_tile(self, shape):
+        if not shape.is_area:
+            return False
+        return bool(shape.pattern) or bool(shape.material and shape.material.get("key") in self.textures)
+
+    def tile_image(self, shape, px):
+        """One square tile (px x px PIL image) of the shape's material or seed pattern, or None."""
+        if shape.material and shape.material.get("key") in self.textures:
+            import io
+            from PIL import Image
+            img = Image.open(io.BytesIO(self.textures[shape.material["key"]])).convert("RGB")
+            return img if img.size == (px, px) else img.resize((px, px), Image.LANCZOS)
+        if shape.pattern:
+            from . import patterns
+            return patterns.image(shape.pattern, px)
+        return None
+
     # ---- file format ------------------------------------------------------
     def to_json(self):
         return {"name": self.name, "hoop": self.hoop, "fabric": self.fabric,
@@ -186,6 +210,9 @@ class Design:
             if self.underlay and self.underlay_image:
                 ext = "jpg" if self.underlay_image[:3] == b"\xff\xd8\xff" else "png"
                 z.writestr("underlay." + ext, self.underlay_image, compress_type=zipfile.ZIP_STORED)
+            for key in sorted(self.material_keys()):
+                if key in self.textures:
+                    z.writestr("textures/%s.jpg" % key, self.textures[key], compress_type=zipfile.ZIP_STORED)
             for i, old in enumerate(history[-HISTORY_KEEP:]):
                 z.writestr("history/%03d.json" % i, old)
         import os
@@ -207,6 +234,12 @@ class Design:
                     d.underlay_image = z.read(n)
             if d.underlay and not d.underlay_image:
                 d.underlay = None
+            for n in z.namelist():
+                if n.startswith("textures/") and n.endswith(".jpg"):
+                    d.textures[n[9:-4]] = z.read(n)
+            for sh in d.shapes:
+                if sh.material and sh.material.get("key") not in d.textures:
+                    sh.material = None
             names = sorted(n for n in z.namelist() if n.startswith("history/"))
             d.history = [z.read(n).decode("utf-8") for n in names] + [text]
         return d
@@ -215,6 +248,7 @@ class Design:
         """Return the design as it was at history entry `index` (0 = oldest)."""
         d = Design.from_json(json.loads(self.history[index]))
         d.history = list(self.history)
+        d.textures = dict(self.textures)
         if d.underlay and self.underlay and d.underlay.get("key") == self.underlay.get("key"):
             d.underlay_image = self.underlay_image
         else:

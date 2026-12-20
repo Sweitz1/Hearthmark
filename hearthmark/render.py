@@ -61,7 +61,7 @@ def design_image(design, px_per_mm=4.0):
     for sh in design.shapes:
         g = sh.geometry
         polys = [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
-        if sh.pattern and polys:
+        if design.has_tile(sh) and polys:
             from . import patterns
             mask = Image.new("L", (W, H), 0)
             md = ImageDraw.Draw(mask)
@@ -70,8 +70,11 @@ def design_image(design, px_per_mm=4.0):
                 for hole in p.interiors:
                     md.polygon([(x * k, y * k) for x, y in hole.coords], fill=0)
             tile = max(4, int(sh.pattern_size * k))
-            img.paste(patterns.tiled(sh.pattern, W, H, min(tile, 2048)) if tile <= 2048 else
-                      patterns.image(sh.pattern, 2048).resize((tile, tile)).crop((0, 0, W, H)), (0, 0), mask)
+            if tile <= 2048:
+                fill = patterns.tile_fill(design.tile_image(sh, tile), W, H)
+            else:
+                fill = design.tile_image(sh, 2048).resize((tile, tile)).crop((0, 0, W, H))
+            img.paste(fill, (0, 0), mask)
             continue
         for p in polys:
             d.polygon([(x * k, y * k) for x, y in p.exterior.coords], fill=colors.hex_to_rgb(sh.color))

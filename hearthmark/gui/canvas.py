@@ -34,15 +34,16 @@ def geometry_path(geom):
 
 
 class ShapeItem(QGraphicsPathItem):
-    def __init__(self, shape):
+    def __init__(self, shape, tile_pixmap=None):
         super().__init__(geometry_path(shape.geometry))
         self.shape_id = shape.id
         c = QColor(shape.color)
-        if shape.is_area and shape.pattern:
+        if shape.is_area and (tile_pixmap is not None or shape.pattern):
             from .patterns_dialog import pixmap
             from PySide6.QtGui import QTransform
-            brush = QBrush(pixmap(shape.pattern, 256))
-            k = shape.pattern_size / 256.0
+            pm = tile_pixmap if tile_pixmap is not None else pixmap(shape.pattern, 256)
+            brush = QBrush(pm)
+            k = shape.pattern_size / float(pm.width())
             brush.setTransform(QTransform.fromScale(k, k))
             self.setBrush(brush)
             self.setPen(QPen(QColor("#6b6158"), 0.2))
@@ -63,6 +64,14 @@ class ShapeItem(QGraphicsPathItem):
             painter.setPen(QPen(QColor("#8c6d2c"), 0, Qt.DashLine))
             painter.setBrush(Qt.NoBrush)
             painter.drawRect(self.boundingRect())
+
+
+def _scaled_tile(data, px=512):
+    pm = QPixmap()
+    pm.loadFromData(data)
+    if pm.width() > px:
+        pm = pm.scaled(px, px, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    return pm
 
 
 class UnderlayItem(QGraphicsPixmapItem):
@@ -106,9 +115,18 @@ class Canvas(QGraphicsView):
         self.underlay_item = None
         self.move_underlay = False
         self._pixmaps = {}          # picture key -> QPixmap, so 8K pictures are decoded once
+        self._tiles = {}            # material key -> QPixmap tile
         self.scene_.selectionChanged.connect(self._sel_changed)
 
     # ------------------------------------------------------------- content
+    def _tile_pixmap(self, design, sh):
+        if not (sh.is_area and sh.material) or sh.material.get("key") not in design.textures:
+            return None
+        key = sh.material["key"]
+        if key not in self._tiles:
+            self._tiles[key] = _scaled_tile(design.textures[key])
+        return self._tiles[key]
+
     def set_design(self, design, plan=None):
         self.scene_.blockSignals(True)
         selected = set(self.selected_ids())
@@ -137,7 +155,7 @@ class Canvas(QGraphicsView):
             self.scene_.addItem(self.underlay_item)
             self.set_move_underlay(self.move_underlay)
         for z, sh in enumerate(design.shapes):
-            it = ShapeItem(sh)
+            it = ShapeItem(sh, self._tile_pixmap(design, sh))
             it.setZValue(z)
             it.setOpacity(0.25 if (self.show_stitches and plan) else 1.0)
             self.scene_.addItem(it)

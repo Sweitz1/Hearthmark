@@ -315,8 +315,20 @@ def add_to_book(path, name, recipe):
     save_book(path, entries)
 
 
-def to_areas(shape, max_colors=8, px_per_mm=4.0, detail=None):
-    """Turn a patterned shape into flat color areas that can be stitched (one per thread color)."""
+def tile_fill(tile, width_px, height_px):
+    """A tile image repeated to fill width x height pixels."""
+    from PIL import Image
+    out = Image.new("RGB", (width_px, height_px))
+    for yy in range(0, height_px, tile.height):
+        for xx in range(0, width_px, tile.width):
+            out.paste(tile, (xx, yy))
+    return out
+
+
+def to_areas(shape, max_colors=8, px_per_mm=4.0, detail=None, tile=None):
+    """Turn a patterned shape into flat color areas that can be stitched (one per thread color).
+
+    tile: a PIL tile to use instead of the shape's seed pattern (for example a material)."""
     from PIL import Image, ImageDraw
     from shapely import affinity
     from .importers import trace_image
@@ -324,7 +336,11 @@ def to_areas(shape, max_colors=8, px_per_mm=4.0, detail=None):
     x0, y0, x1, y1 = g.bounds
     W, H = max(2, int((x1 - x0) * px_per_mm)), max(2, int((y1 - y0) * px_per_mm))
     tile_px = max(8, int(shape.pattern_size * px_per_mm))
-    pat = tiled(shape.pattern, W, H, tile_px)
+    if tile is not None:
+        from PIL import Image as _I
+        pat = tile_fill(tile.convert("RGB").resize((tile_px, tile_px), _I.LANCZOS), W, H)
+    else:
+        pat = tiled(shape.pattern, W, H, tile_px)
     # paint everything outside the shape a color no pattern uses, so it is left out as background
     mask = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(mask)

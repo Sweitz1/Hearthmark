@@ -14,6 +14,7 @@ from .. import __version__, checks, colors, export, fabrics, hoops, importers, r
 from ..model import Design, Shape, encode_underlay
 from . import dialogs
 from .canvas import Canvas
+from .materials_dialog import MaterialDialog
 from .patterns_dialog import PatternDialog
 from .style import STYLE
 
@@ -114,7 +115,8 @@ class Workspace(QWidget):
         left.addSpacing(12)
         self.add_buttons = []
         for label, fn in (("Use a picture", win.add_picture), ("Add a drawing (SVG)", win.add_artwork),
-                          ("Add text", win.add_text), ("Seed patterns", win.open_patterns)):
+                          ("Add text", win.add_text), ("Seed patterns", win.open_patterns),
+                          ("Materials", win.open_materials)):
             b = QPushButton(label)
             b.setObjectName("tool")
             b.clicked.connect(fn)
@@ -378,6 +380,7 @@ class MainWindow(QMainWindow):
         self.undo = QUndoStack(self)
         self.undo.setUndoLimit(0)      # unlimited
         self.images = {}               # picture key -> encoded picture, so undo can bring pictures back
+        self.textures = {}             # material key -> tile, so undo can bring materials back
         self.stack = QStackedWidget()
         self.start_page = StartPage(self)
         self.work = Workspace(self)
@@ -444,6 +447,7 @@ class MainWindow(QMainWindow):
         self.design = design
         if design.underlay and design.underlay_image:
             self.images[design.underlay["key"]] = design.underlay_image
+        self.textures.update(design.textures)
         self.mode = mode
         self.path = path
         self.plan = None
@@ -466,6 +470,7 @@ class MainWindow(QMainWindow):
         hist = self.design.history
         self.design = Design.from_json(json.loads(text))
         self.design.history = hist
+        self.design.textures = dict(self.textures)
         if self.design.underlay:
             self.design.underlay_image = self.images.get(self.design.underlay.get("key"))
         self.plan = None
@@ -577,8 +582,16 @@ class MainWindow(QMainWindow):
         s = sel[0]
         x0, y0, x1, y1 = s.geometry.bounds
         what = "area" if s.is_area else "line"
-        w.shape_info.setText("%d selected. %s, %.0f x %.0f mm, %s (%s)." % (
-            len(sel), what.capitalize(), x1 - x0, y1 - y0, colors.thread_name(s.color), s.color))
+        if s.material:
+            look = "material: %s" % s.material.get("name", "")
+            if s.material.get("credit"):
+                look += " (from %s, %s)" % (s.material["credit"], s.material.get("license", ""))
+        elif s.pattern:
+            look = "seed pattern"
+        else:
+            look = "%s (%s)" % (colors.thread_name(s.color), s.color)
+        w.shape_info.setText("%d selected. %s, %.0f x %.0f mm, %s." % (
+            len(sel), what.capitalize(), x1 - x0, y1 - y0, look))
         w.color_btn.setStyleSheet("background: %s; color: %s;" % (s.color, "#000" if sum(colors.hex_to_rgb(s.color)) > 380 else "#fff"))
         w.stitch_kind.setCurrentIndex(max(0, w.stitch_kind.findData(s.stitch)))
         w.angle.blockSignals(True)
@@ -791,7 +804,7 @@ class MainWindow(QMainWindow):
             new = []
             for s in d.shapes:
                 if s.id in ids:
-                    s.pattern, s.pattern_size = recipe, tile
+                    s.pattern, s.pattern_size, s.material = recipe, tile, None
                     if emb:
                         n = min(colors.NEEDLES, len(recipe.get("palette", [])) + 1)
                         new.extend(patterns.to_areas(s, max_colors=n))
@@ -801,6 +814,55 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             self.change("Seed pattern", fn)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    # ------------------------------------------------------------ materials
+    def open_materials(self):
+        import hashlib
+        sel = [s for s in self.selected_shapes() if s.is_area]
+        dlg = MaterialDialog(self, embroidery=self.mode == "embroider", can_apply=bool(sel))
+        if not dlg.exec():
+            return
+        action, info, tile, size_mm, img = dlg.result_material()
+        if action == "trace":
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                data, key, size = encode_underlay(img)
+            finally:
+                QApplication.restoreOverrideCursor()
+            self.images[key] = data
+            hw, hh = self.design.hoop_size()
+            w = min(hw, hh) * 0.9
+            place = {"key": key, "width": w, "x": (hw - w) / 2, "y": (hh - w * size[1] / size[0]) / 2,
+                     "opacity": 0.5, "visible": True}
+            before = self.state()
+            self.design.underlay = place
+            self.design.underlay_image = data
+            self._push(before, "Use a material as the picture")
+            return
+        key = hashlib.sha1(tile).hexdigest()[:16]
+        self.textures[key] = tile
+        self.design.textures[key] = tile
+        ids = {s.id for s in sel}
+        emb = self.mode == "embroider"
+        mat = dict(info, key=key)
+
+        def fn(d):
+            from .. import checks
+            d.textures[key] = tile
+            new = []
+            for s in d.shapes:
+                if s.id in ids:
+                    s.material, s.pattern, s.pattern_size = dict(mat), None, size_mm
+                    if emb:
+                        new.extend(checks.areas_for(d, s))
+                        continue
+                new.append(s)
+            d.shapes = new
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self.change("Material", fn)
         finally:
             QApplication.restoreOverrideCursor()
 
@@ -874,7 +936,7 @@ class MainWindow(QMainWindow):
             return
         c = QColorDialog.getColor(QColor(sel[0].color), self, "Thread color")
         if c.isValid():
-            self.change_selected("Change color", color=c.name(), pattern=None)
+            self.change_selected("Change color", color=c.name(), pattern=None, material=None)
 
     def pick_needle_color(self, n):
         old = self.design.needles.get(n)

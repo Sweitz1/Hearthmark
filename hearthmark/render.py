@@ -16,7 +16,8 @@ def stitches_image(plan, hoop_key, px_per_mm=4.0, background=(250, 248, 243), fa
                    upto=None, show_hoop=True):
     """Draw the stitches as thread: each stitch a thick line with a lighter highlight down its middle."""
     hw, hh = hoops.size(hoop_key)
-    s = 4  # draw at 4x then shrink, for smooth thread
+    # draw larger then shrink, for smooth thread; less oversampling for 4K and 8K pictures
+    s = max(1, min(4, int(12000 // max(hw * px_per_mm, hh * px_per_mm, 1))))
     W, H = int(hw * px_per_mm * s), int(hh * px_per_mm * s)
     img = Image.new("RGB", (W, H), background)
     d = ImageDraw.Draw(img)
@@ -60,6 +61,18 @@ def design_image(design, px_per_mm=4.0):
     for sh in design.shapes:
         g = sh.geometry
         polys = [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
+        if sh.pattern and polys:
+            from . import patterns
+            mask = Image.new("L", (W, H), 0)
+            md = ImageDraw.Draw(mask)
+            for p in polys:
+                md.polygon([(x * k, y * k) for x, y in p.exterior.coords], fill=255)
+                for hole in p.interiors:
+                    md.polygon([(x * k, y * k) for x, y in hole.coords], fill=0)
+            tile = max(4, int(sh.pattern_size * k))
+            img.paste(patterns.tiled(sh.pattern, W, H, min(tile, 2048)) if tile <= 2048 else
+                      patterns.image(sh.pattern, 2048).resize((tile, tile)).crop((0, 0, W, H)), (0, 0), mask)
+            continue
         for p in polys:
             d.polygon([(x * k, y * k) for x, y in p.exterior.coords], fill=colors.hex_to_rgb(sh.color))
             for hole in p.interiors:
@@ -69,6 +82,14 @@ def design_image(design, px_per_mm=4.0):
             d.line([(x * k, y * k) for x, y in ln.coords], fill=colors.hex_to_rgb(sh.color),
                    width=max(1, int((sh.line_width or 0.4) * k)))
     return img
+
+
+SIZES = [("hd", "HD (1920 pixels across)", 1920), ("4k", "4K (3840 pixels across)", 3840),
+         ("8k", "8K (7680 pixels across)", 7680)]
+
+
+def px_per_mm_for(width_mm, height_mm, longest_px):
+    return longest_px / max(width_mm, height_mm, 1e-6)
 
 
 def png_bytes(img):

@@ -5,15 +5,16 @@ import sys
 
 from PySide6.QtCore import Qt, QSettings, QSize
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QUndoCommand, QUndoStack
-from PySide6.QtWidgets import (QApplication, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-                               QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
+                               QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 from shapely import affinity
 
 from .. import __version__, checks, colors, export, fabrics, hoops, importers, render, stitches
-from ..model import Design, Shape
+from ..model import Design, Shape, encode_underlay
 from . import dialogs
 from .canvas import Canvas
+from .patterns_dialog import PatternDialog
 from .style import STYLE
 
 CARDS = [
@@ -112,7 +113,8 @@ class Workspace(QWidget):
             self.tool_buttons[key] = b
         left.addSpacing(12)
         self.add_buttons = []
-        for label, fn in (("Add picture or drawing", win.add_artwork), ("Add text", win.add_text)):
+        for label, fn in (("Use a picture", win.add_picture), ("Add a drawing (SVG)", win.add_artwork),
+                          ("Add text", win.add_text), ("Seed patterns", win.open_patterns)):
             b = QPushButton(label)
             b.setObjectName("tool")
             b.clicked.connect(fn)
@@ -155,6 +157,7 @@ class Workspace(QWidget):
         scroll.setWidget(panel)
         outer.addWidget(scroll)
         self._build_design_box()
+        self._build_picture_box()
         self._build_shape_box()
         self._build_needle_box()
         self._build_check_box()
@@ -196,6 +199,50 @@ class Workspace(QWidget):
         f.addLayout(row)
         self.right.addWidget(g)
         self.design_box = g
+
+    def _build_picture_box(self):
+        g = QGroupBox("Picture to trace over")
+        f = QVBoxLayout(g)
+        self.pic_place = QPushButton("Place a picture...")
+        self.pic_place.clicked.connect(self.win.add_picture)
+        f.addWidget(self.pic_place)
+        self.pic_controls = QWidget()
+        c = QVBoxLayout(self.pic_controls)
+        c.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self.pic_visible = QCheckBox("Show it")
+        self.pic_visible.clicked.connect(lambda on: self.win.change_underlay("Show picture", visible=on))
+        row.addWidget(self.pic_visible)
+        row.addWidget(QLabel("See-through"))
+        self.pic_opacity = QSlider(Qt.Horizontal)
+        self.pic_opacity.setRange(10, 100)
+        self.pic_opacity.valueChanged.connect(self.win.preview_opacity)
+        self.pic_opacity.sliderReleased.connect(lambda: self.win.change_underlay(
+            "Picture opacity", opacity=self.pic_opacity.value() / 100.0))
+        row.addWidget(self.pic_opacity)
+        c.addLayout(row)
+        row2 = QHBoxLayout()
+        self.pic_move = QPushButton("Move picture")
+        self.pic_move.setCheckable(True)
+        self.pic_move.toggled.connect(self.win.toggle_move_picture)
+        row2.addWidget(self.pic_move)
+        for label, k in (("Bigger", 1.1), ("Smaller", 1 / 1.1)):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, kk=k: self.win.scale_underlay(kk))
+            row2.addWidget(b)
+        c.addLayout(row2)
+        row3 = QHBoxLayout()
+        ex = QPushButton("Extract a design from it...")
+        ex.setObjectName("primary")
+        ex.clicked.connect(self.win.extract_from_underlay)
+        row3.addWidget(ex)
+        rm = QPushButton("Remove")
+        rm.clicked.connect(lambda: self.win.change("Remove picture", lambda d: setattr(d, "underlay", None)))
+        row3.addWidget(rm)
+        c.addLayout(row3)
+        f.addWidget(self.pic_controls)
+        self.right.addWidget(g)
+        self.picture_box = g
 
     def _build_shape_box(self):
         g = QGroupBox("Selected shape")
@@ -275,10 +322,12 @@ class Workspace(QWidget):
         self.export_btn = QPushButton("Export for my machine")
         self.export_btn.setObjectName("primary")
         self.export_btn.clicked.connect(self.win.export_machine)
-        self.draw_export = QPushButton("Save as picture (SVG or PNG)")
+        self.stitch_picture = QPushButton("Save a picture of the stitches (up to 8K)")
+        self.stitch_picture.clicked.connect(self.win.export_stitch_picture)
+        self.draw_export = QPushButton("Save as picture (SVG, or PNG up to 8K)")
         self.draw_export.setObjectName("primary")
         self.draw_export.clicked.connect(self.win.export_picture)
-        for b in (self.make_btn, self.play_btn, self.export_btn, self.draw_export):
+        for b in (self.make_btn, self.play_btn, self.export_btn, self.stitch_picture, self.draw_export):
             self.right.addWidget(b)
 
     def set_tool(self, key):
@@ -328,6 +377,7 @@ class MainWindow(QMainWindow):
         self.dirty = False
         self.undo = QUndoStack(self)
         self.undo.setUndoLimit(0)      # unlimited
+        self.images = {}               # picture key -> encoded picture, so undo can bring pictures back
         self.stack = QStackedWidget()
         self.start_page = StartPage(self)
         self.work = Workspace(self)
@@ -339,6 +389,7 @@ class MainWindow(QMainWindow):
         c.shapeDrawn.connect(self.add_drawn)
         c.moved.connect(self.moved)
         c.selectionChanged.connect(self.selection_changed)
+        c.underlayMoved.connect(self.underlay_moved)
         self.resize(1360, 860)
 
     # ------------------------------------------------------------ menus
@@ -391,6 +442,8 @@ class MainWindow(QMainWindow):
 
     def new_design(self, design, mode, path=None):
         self.design = design
+        if design.underlay and design.underlay_image:
+            self.images[design.underlay["key"]] = design.underlay_image
         self.mode = mode
         self.path = path
         self.plan = None
@@ -402,7 +455,7 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.work.canvas.fit()
         if not design.shapes:
-            self.work.hint.setText("Add artwork: press \u201cAdd picture or drawing\u201d or \u201cAdd text\u201d, "
+            self.work.hint.setText("Add artwork: press \u201cUse a picture\u201d, \u201cAdd a drawing\u201d or \u201cAdd text\u201d, "
                                    "or draw with the shape tools on the left.")
 
     # ------------------------------------------------------------ state + undo
@@ -413,6 +466,8 @@ class MainWindow(QMainWindow):
         hist = self.design.history
         self.design = Design.from_json(json.loads(text))
         self.design.history = hist
+        if self.design.underlay:
+            self.design.underlay_image = self.images.get(self.design.underlay.get("key"))
         self.plan = None
         self.dirty = True
         self.refresh()
@@ -467,10 +522,23 @@ class MainWindow(QMainWindow):
                 b[2] - b[0], b[3] - b[1], (b[2] - b[0]) / 25.4, (b[3] - b[1]) / 25.4))
         else:
             w.size_label.setText("")
+        w.longest.setEnabled(bool(b))
         w.longest.blockSignals(False)
         for box in (w.needle_box, w.check_box, w.make_btn, w.play_btn, w.export_btn):
             box.setVisible(emb)
         w.draw_export.setVisible(not emb)
+        w.stitch_picture.setVisible(emb)
+        u = d.underlay
+        w.picture_box.setVisible(not self.locked_plan)
+        w.pic_controls.setVisible(bool(u))
+        w.pic_place.setText("Replace the picture..." if u else "Place a picture...")
+        if u:
+            w.pic_visible.setChecked(u.get("visible", True))
+            w.pic_opacity.blockSignals(True)
+            w.pic_opacity.setValue(int(u.get("opacity", 0.4) * 100))
+            w.pic_opacity.blockSignals(False)
+        elif w.pic_move.isChecked():
+            w.pic_move.setChecked(False)
         w.view_st.setVisible(emb)
         w.view_art.setVisible(emb)
         w.shape_box.setVisible(not self.locked_plan)
@@ -554,10 +622,15 @@ class MainWindow(QMainWindow):
         self.add_shapes([Shape(geometry=geom, color=color, name="Drawn shape")], "Draw shape")
 
     def add_artwork(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Add a picture or drawing", home_folder(),
-                                              "Pictures and drawings (*.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+        path, _ = QFileDialog.getOpenFileName(self, "Add a drawing", home_folder(),
+                                              "Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
         if not path:
             return
+        self._add_svg(path)
+
+    def _add_svg(self, path):
+        if not path.lower().endswith(".svg"):
+            return self.add_picture_path(path)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             if path.lower().endswith(".svg"):
@@ -572,6 +645,164 @@ class MainWindow(QMainWindow):
             return
         QApplication.restoreOverrideCursor()
         self.add_shapes(shapes, "Add artwork", fit=True)
+
+    # ------------------------------------------------------------ pictures
+    def add_picture(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Use a picture", home_folder(),
+            "Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;Drawings (*.svg)")
+        if path:
+            self.add_picture_path(path)
+
+    def add_picture_path(self, path):
+        if path.lower().endswith(".svg"):
+            self._add_svg(path)
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            img = importers.open_picture(path, max_px=7680)
+            data, key, size = encode_underlay(img)
+        except Exception as e:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Could not open the picture", "Hearthmark could not read this picture.\n\n%s" % e)
+            return
+        QApplication.restoreOverrideCursor()
+        self.images[key] = data
+        dlg = dialogs.PictureDialog(self, data, size, allow_guide=True,
+                                    max_colors=colors.NEEDLES if self.mode == "embroider" else 16)
+        if not dlg.exec():
+            return
+        hw, hh = self.design.hoop_size()
+        k = min(hw * 0.9 / size[0], hh * 0.9 / size[1])
+        place = {"key": key, "width": size[0] * k, "x": (hw - size[0] * k) / 2, "y": (hh - size[1] * k) / 2,
+                 "opacity": 0.4, "visible": True}
+        before = self.state()
+        self.design.underlay = place
+        self.design.underlay_image = data
+        if dlg.key() != "guide":
+            shapes = self._extract(dlg, data, place)
+            self.design.shapes.extend(shapes)
+            if not dlg.keep_guide.isChecked():
+                self.design.underlay = None
+            else:
+                place["opacity"] = 0.3
+        self._push(before, "Use a picture")
+
+    def _extract(self, dlg, data, place):
+        """Run the chosen extraction on a stored picture and line it up with where the picture sits."""
+        import io
+        from PIL import Image
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            img = Image.open(io.BytesIO(data))
+            if dlg.key() == "lines":
+                cols = self.design.colors_used()
+                shapes = importers.trace_lines(img, width_mm=place["width"], detail=dlg.detail.currentData(),
+                                               color=cols[0] if cols else "#1b2a4a")
+                for s_ in shapes:
+                    s_.line_width = dlg.line_style.currentData()
+            else:
+                shapes = importers.trace_image(img, max_colors=dlg.colors.value(), width_mm=place["width"],
+                                               drop_background=dlg.background.isChecked(),
+                                               detail=dlg.detail.currentData())
+        finally:
+            QApplication.restoreOverrideCursor()
+        for s_ in shapes:
+            s_.geometry = affinity.translate(s_.geometry, place["x"], place["y"])
+        if not shapes:
+            QMessageBox.information(self, "Nothing found", "No shapes were found. Try more detail, or the other mode.")
+        else:
+            self.statusBar().showMessage("Extracted %d shapes from the picture." % len(shapes), 8000)
+        return shapes
+
+    def extract_from_underlay(self):
+        u = self.design.underlay
+        if not u or not self.design.underlay_image:
+            return
+        from PIL import Image
+        import io
+        size = Image.open(io.BytesIO(self.design.underlay_image)).size
+        dlg = dialogs.PictureDialog(self, self.design.underlay_image, size, allow_guide=False,
+                                    max_colors=colors.NEEDLES if self.mode == "embroider" else 16)
+        if not dlg.exec():
+            return
+        before = self.state()
+        self.design.shapes.extend(self._extract(dlg, self.design.underlay_image, u))
+        if not dlg.keep_guide.isChecked():
+            self.design.underlay = None
+        self._push(before, "Extract from picture")
+
+    def _push(self, before, label):
+        after = self.state()
+        if after != before:
+            self.undo.push(Snapshot(self, before, after, label))
+            self.plan = None
+            self.dirty = True
+        self.refresh()
+
+    def change_underlay(self, label, **attrs):
+        if not self.design.underlay:
+            return
+
+        def fn(d):
+            d.underlay = dict(d.underlay, **attrs)
+        self.change(label, fn)
+
+    def preview_opacity(self, v):
+        it = self.work.canvas.underlay_item
+        if it is not None:
+            it.setOpacity(v / 100.0)
+        if not self.work.pic_opacity.isSliderDown():
+            self.change_underlay("Picture opacity", opacity=v / 100.0)
+
+    def toggle_move_picture(self, on):
+        self.work.set_tool("select")
+        self.work.canvas.set_move_underlay(on)
+        self.work.hint.setText("Drag the picture to line it up. Press Move picture again when done."
+                               if on else "Click a shape to change it. Drag to move it.")
+
+    def underlay_moved(self, dx, dy):
+        u = self.design.underlay
+        if u:
+            self.change_underlay("Move picture", x=u["x"] + dx, y=u["y"] + dy)
+
+    def scale_underlay(self, k):
+        u = self.design.underlay
+        if not u:
+            return
+        w = u["width"]
+        # keep the middle of the picture where it is
+        it = self.work.canvas.underlay_item
+        h = (it.pixmap().height() * it.scale()) if it is not None else w
+        self.change_underlay("Resize picture", width=w * k, x=u["x"] - (w * k - w) / 2, y=u["y"] - (h * k - h) / 2)
+
+    # ------------------------------------------------------------ seed patterns
+    def open_patterns(self):
+        sel = [s for s in self.selected_shapes() if s.is_area]
+        dlg = PatternDialog(self, embroidery=self.mode == "embroider", can_apply=bool(sel))
+        if not dlg.exec():
+            return
+        recipe, tile = dlg.result_recipe()
+        ids = {s.id for s in sel}
+        emb = self.mode == "embroider"
+
+        def fn(d):
+            from .. import patterns
+            new = []
+            for s in d.shapes:
+                if s.id in ids:
+                    s.pattern, s.pattern_size = recipe, tile
+                    if emb:
+                        n = min(colors.NEEDLES, len(recipe.get("palette", [])) + 1)
+                        new.extend(patterns.to_areas(s, max_colors=n))
+                        continue
+                new.append(s)
+            d.shapes = new
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self.change("Seed pattern", fn)
+        finally:
+            QApplication.restoreOverrideCursor()
 
     def add_text(self):
         dlg = dialogs.TextDialog(self)
@@ -643,7 +874,7 @@ class MainWindow(QMainWindow):
             return
         c = QColorDialog.getColor(QColor(sel[0].color), self, "Thread color")
         if c.isValid():
-            self.change_selected("Change color", color=c.name())
+            self.change_selected("Change color", color=c.name(), pattern=None)
 
     def pick_needle_color(self, n):
         old = self.design.needles.get(n)
@@ -732,8 +963,40 @@ class MainWindow(QMainWindow):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(export.design_svg(self.design))
         else:
-            render.design_image(self.design, px_per_mm=12).save(path)
+            px = dialogs.choose_picture_size(self)
+            if not px:
+                return
+            hw, hh = self.design.hoop_size()
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                render.design_image(self.design, px_per_mm=render.px_per_mm_for(hw, hh, px)).save(path)
+            finally:
+                QApplication.restoreOverrideCursor()
         self.statusBar().showMessage("Saved %s" % path, 8000)
+
+    def export_stitch_picture(self):
+        if self.plan is None:
+            self.make_stitches()
+        if self.plan is None:
+            return
+        px = dialogs.choose_picture_size(self)
+        if not px:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save a picture of the stitches",
+                                              os.path.join(home_folder("Exports"), self.design.name + " stitches.png"),
+                                              "PNG picture (*.png);;JPEG picture (*.jpg)")
+        if not path:
+            return
+        if not path.lower().endswith((".png", ".jpg", ".jpeg")):
+            path += ".png"
+        hw, hh = self.design.hoop_size()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            img = render.stitches_image(self.plan, self.design.hoop, px_per_mm=render.px_per_mm_for(hw, hh, px))
+            img.save(path, quality=92) if path.lower().endswith((".jpg", ".jpeg")) else img.save(path)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Saved %s (%d x %d pixels)" % (path, img.width, img.height), 10000)
 
     # ------------------------------------------------------------ files
     def open_sample(self):
@@ -796,13 +1059,11 @@ class MainWindow(QMainWindow):
                 d = Design(name=os.path.splitext(os.path.basename(path))[0], hoop=QSettings().value("hoop", "5x7"),
                            fabric=QSettings().value("fabric", "cotton"))
                 self.new_design(d, "embroider")
-                QApplication.setOverrideCursor(Qt.WaitCursor)
-                try:
-                    shapes = importers.load_any(path) if ext == ".svg" else importers.trace_image(path)
-                finally:
-                    QApplication.restoreOverrideCursor()
-                self.add_shapes(shapes, "Add artwork", fit=True)
-                self.work.canvas.select_ids(set())
+                if ext == ".svg":
+                    self._add_svg(path)
+                    self.work.canvas.select_ids(set())
+                else:
+                    self.add_picture_path(path)
                 self.undo.clear()
                 self.dirty = False
                 self.refresh()

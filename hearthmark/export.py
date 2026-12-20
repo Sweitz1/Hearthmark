@@ -173,6 +173,17 @@ def design_svg(design):
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="0 0 %s %s">' % (hw, hh, hw, hh),
            '<title>%s</title>' % _esc(design.name)]
+    defs = []
+    for s in design.shapes:
+        if s.pattern and s.is_area:
+            import base64
+            from . import patterns, render
+            png = base64.b64encode(render.png_bytes(patterns.image(s.pattern, 256))).decode()
+            defs.append('<pattern id="pat-%s" patternUnits="userSpaceOnUse" width="%.3f" height="%.3f">'
+                        '<image href="data:image/png;base64,%s" width="%.3f" height="%.3f"/></pattern>' % (
+                            s.id, s.pattern_size, s.pattern_size, png, s.pattern_size, s.pattern_size))
+    if defs:
+        out.append("<defs>" + "".join(defs) + "</defs>")
     for s in design.shapes:
         g = s.geometry
         if s.is_area:
@@ -181,7 +192,8 @@ def design_svg(design):
                 for ring in [p.exterior, *p.interiors]:
                     pts = list(ring.coords)
                     d.append("M" + " L".join("%.3f %.3f" % pt for pt in pts) + " Z")
-            out.append('<path id="%s" fill="%s" fill-rule="evenodd" d="%s"/>' % (s.id, s.color, " ".join(d)))
+            fill = "url(#pat-%s)" % s.id if s.pattern else s.color
+            out.append('<path id="%s" fill="%s" fill-rule="evenodd" d="%s"/>' % (s.id, fill, " ".join(d)))
         else:
             lines = [g] if g.geom_type == "LineString" else list(getattr(g, "geoms", []))
             for i, ln in enumerate(lines):

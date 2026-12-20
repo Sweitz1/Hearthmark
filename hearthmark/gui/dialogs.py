@@ -3,11 +3,13 @@ import os
 
 from PySide6.QtCore import Qt, QSettings, QTimer
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-                               QFormLayout, QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QPushButton, QSlider, QTextBrowser, QVBoxLayout)
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+                               QFileDialog, QFormLayout, QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel,
+                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSlider,
+                               QSpinBox, QTextBrowser, QVBoxLayout)
 
-from .. import export, fabrics, hoops
+from .. import export, fabrics, hoops, importers, render
 from ..stitches import STITCH
 
 
@@ -261,6 +263,118 @@ class Simulator(QDialog):
         super().closeEvent(e)
 
 
+class PictureDialog(QDialog):
+    """What to do with a picture: extract color areas, extract a line drawing, or only place it as a guide."""
+
+    def __init__(self, parent, picture_png, size_px, allow_guide=True, max_colors=8):
+        super().__init__(parent)
+        self.setWindowTitle("Use a picture")
+        s = QSettings()
+        lay = QHBoxLayout(self)
+        left = QVBoxLayout()
+        pm = QPixmap()
+        pm.loadFromData(picture_png)
+        prev = QLabel()
+        prev.setPixmap(pm.scaled(360, 360, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        left.addWidget(prev)
+        info = QLabel("%d x %d pixels" % size_px)
+        info.setObjectName("subtitle")
+        left.addWidget(info)
+        left.addStretch(1)
+        lay.addLayout(left)
+        right = QVBoxLayout()
+        t = QLabel("What should Hearthmark do with it?")
+        t.setObjectName("title")
+        right.addWidget(t)
+        self.mode = QButtonGroup(self)
+        choices = [("areas", "Make stitchable color areas from it", "Best for logos, clip art, paintings and bold pictures."),
+                   ("lines", "Make stitch lines from a line drawing", "Best for sketches, outlines and coloring pages (redwork look)."),
+                   ("guide", "Only place it under the design as a guide", "Draw over it yourself with the Pen and Line tools.")]
+        for i, (key, label, note) in enumerate(choices):
+            if key == "guide" and not allow_guide:
+                continue
+            rb = QRadioButton(label)
+            rb.setProperty("key", key)
+            self.mode.addButton(rb, i)
+            right.addWidget(rb)
+            n = QLabel(note)
+            n.setObjectName("subtitle")
+            n.setContentsMargins(26, 0, 0, 6)
+            right.addWidget(n)
+        want = s.value("picture_mode", "areas")
+        for b in self.mode.buttons():
+            b.setChecked(b.property("key") == want)
+        if self.mode.checkedButton() is None:
+            self.mode.buttons()[0].setChecked(True)
+        form = QFormLayout()
+        self.colors = QSpinBox()
+        self.colors.setRange(1, max_colors)
+        self.colors.setValue(min(max_colors, int(s.value("picture_colors", 6))))
+        form.addRow("Colors (needles)", self.colors)
+        self.detail = QComboBox()
+        for key, label, px in importers.DETAIL_LEVELS:
+            self.detail.addItem(label, px)
+        self.detail.setCurrentIndex(max(0, self.detail.findData(int(s.value("picture_detail", 700)))))
+        form.addRow("Detail", self.detail)
+        self.background = QCheckBox("Leave out the background")
+        self.background.setChecked(True)
+        form.addRow("", self.background)
+        self.line_style = QComboBox()
+        self.line_style.addItem("Single running stitch (fine)", 0.0)
+        self.line_style.addItem("Triple stitch (bolder)", 0.6)
+        self.line_style.addItem("Narrow satin, 1.5 mm", 1.5)
+        form.addRow("Lines", self.line_style)
+        self.keep_guide = QCheckBox("Keep the picture underneath as a guide")
+        self.keep_guide.setChecked(True)
+        form.addRow("", self.keep_guide)
+        right.addLayout(form)
+        right.addStretch(1)
+        bb = QDialogButtonBox()
+        go = bb.addButton("Go", QDialogButtonBox.AcceptRole)
+        go.setObjectName("primary")
+        bb.addButton("Cancel", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        right.addWidget(bb)
+        lay.addLayout(right)
+        self.mode.buttonToggled.connect(self._update)
+        self._update()
+        self.resize(900, 520)
+
+    def _update(self, *a):
+        k = self.key()
+        self.colors.setEnabled(k == "areas")
+        self.background.setEnabled(k == "areas")
+        self.detail.setEnabled(k != "guide")
+        self.line_style.setEnabled(k == "lines")
+        self.keep_guide.setEnabled(k != "guide")
+
+    def key(self):
+        b = self.mode.checkedButton()
+        return b.property("key") if b else "areas"
+
+    def accept(self):
+        s = QSettings()
+        s.setValue("picture_mode", self.key())
+        s.setValue("picture_colors", self.colors.value())
+        s.setValue("picture_detail", self.detail.currentData())
+        super().accept()
+
+
+def choose_picture_size(parent):
+    """Ask how big a saved picture should be. Returns pixels across the longest side, or None."""
+    from PySide6.QtWidgets import QInputDialog
+    labels = [label for key, label, px in render.SIZES]
+    s = QSettings()
+    cur = int(s.value("picture_size", 1))
+    label, ok = QInputDialog.getItem(parent, "Picture size", "How big should the picture be?", labels, cur, False)
+    if not ok:
+        return None
+    i = labels.index(label)
+    s.setValue("picture_size", i)
+    return render.SIZES[i][2]
+
+
 HELP = """
 <h2>Hearthmark in five steps</h2>
 <ol>
@@ -271,6 +385,11 @@ typed text, or shapes you draw with the tools on the left.</li>
 <li>Read the <b>Check</b> list. Each problem has a Fix button where one is possible.</li>
 <li>Press <b>Export for my machine</b>, choose your machine, and save to the USB stick.</li>
 </ol>
+<h3>Working from a picture</h3>
+<p><b>Use a picture</b> takes photos, scans and drawings, including 4K and 8K pictures.
+It can make color areas from it, make stitch lines from a line drawing, or just place it
+under your design so you can draw over it. The <b>Picture to trace over</b> panel changes
+how see-through it is, moves it, resizes it, and can extract a design from it later.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

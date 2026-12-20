@@ -41,6 +41,10 @@ def check(design, plan=None):
         if dense > fab.max_density:
             out.append(Problem("warn", "Some areas are too dense for %s (%.1f stitches per mm², limit %.1f)." % (
                 fab.name.split(" (")[0].lower(), dense, fab.max_density), "lighten", "Make lighter"))
+    patterned = sum(1 for s in design.shapes if s.pattern)
+    if patterned:
+        out.append(Problem("warn", "%d shapes have a seed pattern, which sews in one color until it is turned "
+                           "into stitch areas." % patterned, "pattern-areas", "Turn into stitch areas"))
     tiny = sum(1 for s in design.shapes if s.is_area and 0 < s.geometry.area < 1.0)
     if tiny:
         out.append(Problem("info", "%d tiny pieces (under 1 mm²) will be skipped." % tiny))
@@ -84,6 +88,16 @@ def apply_fix(design, fix):
     if fix == "fit-hoop":
         design.fit_to_hoop()
         return "Scaled and centred the design to fit the hoop."
+    if fix == "pattern-areas":
+        from . import patterns
+        new = []
+        for s in design.shapes:
+            if s.pattern and s.is_area:
+                new.extend(patterns.to_areas(s, max_colors=min(colors.NEEDLES, len(s.pattern.get("palette", [])) + 1)))
+            else:
+                new.append(s)
+        design.shapes = new
+        return "Turned the patterns into stitch areas."
     if fix == "lighten":
         design.density = round(design.density * 1.15, 3)
         return "Spaced the fill rows 15% further apart."

@@ -41,6 +41,8 @@ class Shape:
     line_width: float = 0.0             # for lines: 0 = running stitch, >0 = satin column this wide
     name: str = ""
     id: str = field(default_factory=new_id)
+    pattern: dict = None                # a seed pattern recipe used as the fill (see patterns.py)
+    pattern_size: float = 25.0          # size of one pattern tile, mm
 
     @property
     def is_area(self):
@@ -49,6 +51,7 @@ class Shape:
     def to_json(self):
         return {"id": self.id, "name": self.name, "color": self.color, "stitch": self.stitch,
                 "angle": self.angle, "line_width": self.line_width,
+                "pattern": self.pattern, "pattern_size": self.pattern_size,
                 "geometry": mapping(self.geometry)}
 
     @classmethod
@@ -56,7 +59,8 @@ class Shape:
         return cls(geometry=shapely_shape(d["geometry"]), color=d.get("color", "#000000"),
                    stitch=d.get("stitch", "auto"), angle=float(d.get("angle", 45.0)),
                    line_width=float(d.get("line_width", 0.0)), name=d.get("name", ""),
-                   id=d.get("id") or new_id())
+                   id=d.get("id") or new_id(), pattern=d.get("pattern"),
+                   pattern_size=float(d.get("pattern_size", 25.0)))
 
     def copy(self):
         return Shape.from_json(json.loads(json.dumps(self.to_json())))
@@ -72,6 +76,10 @@ class Design:
     needles: dict = field(default_factory=dict)
     density: float = 1.0      # >1 spaces stitches further apart (lighter), <1 closer (heavier)
     history: list = field(default_factory=list)     # earlier design.json texts, oldest first
+    # A picture shown under the design as a guide to trace over. Placement lives in
+    # design.json; the picture itself is stored once in the file as underlay.png/.jpg.
+    underlay: dict = None                # {"key", "x", "y", "width", "opacity", "visible"} in mm
+    underlay_image: bytes = None         # encoded picture (PNG or JPEG), never in design.json
 
     # ---- geometry helpers -------------------------------------------------
     def bounds(self):
@@ -149,6 +157,7 @@ class Design:
         return {"name": self.name, "hoop": self.hoop, "fabric": self.fabric,
                 "needles": {str(k): v for k, v in self.needles.items()},
                 "density": self.density,
+                "underlay": self.underlay,
                 "shapes": [s.to_json() for s in self.shapes]}
 
     @classmethod
@@ -157,6 +166,7 @@ class Design:
                    fabric=d.get("fabric", fabrics.DEFAULT_FABRIC),
                    needles={int(k): v for k, v in d.get("needles", {}).items()},
                    density=float(d.get("density", 1.0)),
+                   underlay=d.get("underlay"),
                    shapes=[Shape.from_json(s) for s in d.get("shapes", [])])
 
     def save(self, path, preview_png=None):
@@ -173,6 +183,9 @@ class Design:
             z.writestr("design.json", text)
             if preview_png:
                 z.writestr("preview.png", preview_png)
+            if self.underlay and self.underlay_image:
+                ext = "jpg" if self.underlay_image[:3] == b"\xff\xd8\xff" else "png"
+                z.writestr("underlay." + ext, self.underlay_image, compress_type=zipfile.ZIP_STORED)
             for i, old in enumerate(history[-HISTORY_KEEP:]):
                 z.writestr("history/%03d.json" % i, old)
         import os
@@ -189,6 +202,11 @@ class Design:
                 raise ValueError("This design was saved by a newer Hearthmark. Please update Hearthmark.")
             text = z.read("design.json").decode("utf-8")
             d = cls.from_json(json.loads(text))
+            for n in ("underlay.jpg", "underlay.png"):
+                if n in z.namelist():
+                    d.underlay_image = z.read(n)
+            if d.underlay and not d.underlay_image:
+                d.underlay = None
             names = sorted(n for n in z.namelist() if n.startswith("history/"))
             d.history = [z.read(n).decode("utf-8") for n in names] + [text]
         return d
@@ -197,7 +215,32 @@ class Design:
         """Return the design as it was at history entry `index` (0 = oldest)."""
         d = Design.from_json(json.loads(self.history[index]))
         d.history = list(self.history)
+        if d.underlay and self.underlay and d.underlay.get("key") == self.underlay.get("key"):
+            d.underlay_image = self.underlay_image
+        else:
+            d.underlay = None
         return d
+
+
+def encode_underlay(img, max_px=7680):
+    """Prepare a picture for storing as an underlay: longest side at most max_px.
+
+    Photos are stored as JPEG (small files); drawings with few colors as PNG (crisp edges).
+    Returns (bytes, key, (width_px, height_px)).
+    """
+    import hashlib
+    from PIL import Image
+    if max(img.size) > max_px:
+        k = max_px / max(img.size)
+        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+    buf = io.BytesIO()
+    few = img.convert("RGB").getcolors(4096) is not None
+    if few:
+        img.convert("RGB").save(buf, "PNG")
+    else:
+        img.convert("RGB").save(buf, "JPEG", quality=90)
+    data = buf.getvalue()
+    return data, hashlib.sha1(data).hexdigest()[:12], img.size
 
 
 def polygon_from_rings(rings):

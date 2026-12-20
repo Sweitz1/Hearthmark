@@ -2,9 +2,9 @@
 import math
 
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
-from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
-                               QGraphicsView)
+from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsPixmapItem, QGraphicsRectItem,
+                               QGraphicsScene, QGraphicsView)
 from shapely.geometry import LineString, Polygon
 
 from .. import hoops
@@ -38,7 +38,15 @@ class ShapeItem(QGraphicsPathItem):
         super().__init__(geometry_path(shape.geometry))
         self.shape_id = shape.id
         c = QColor(shape.color)
-        if shape.is_area:
+        if shape.is_area and shape.pattern:
+            from .patterns_dialog import pixmap
+            from PySide6.QtGui import QTransform
+            brush = QBrush(pixmap(shape.pattern, 256))
+            k = shape.pattern_size / 256.0
+            brush.setTransform(QTransform.fromScale(k, k))
+            self.setBrush(brush)
+            self.setPen(QPen(QColor("#6b6158"), 0.2))
+        elif shape.is_area:
             self.setBrush(QBrush(c))
             self.setPen(QPen(c.darker(130), 0.2))
         else:
@@ -57,11 +65,26 @@ class ShapeItem(QGraphicsPathItem):
             painter.drawRect(self.boundingRect())
 
 
+class UnderlayItem(QGraphicsPixmapItem):
+    """The picture to trace over. It can be dragged only while 'Move picture' is on."""
+
+    def __init__(self, pixmap, place):
+        super().__init__(pixmap)
+        self.setTransformationMode(Qt.SmoothTransformation)
+        k = place["width"] / max(1, pixmap.width())
+        self.setScale(k)
+        self.setPos(place["x"], place["y"])
+        self.base = (place["x"], place["y"])
+        self.setOpacity(place.get("opacity", 0.4))
+        self.setZValue(-5)
+
+
 class Canvas(QGraphicsView):
     """Emits `shapeDrawn(geometry)` when a drawing tool finishes, and `moved(dx, dy, ids)` after a drag."""
     shapeDrawn = Signal(object)
     moved = Signal(float, float, list)
     selectionChanged = Signal(list)
+    underlayMoved = Signal(float, float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -80,6 +103,9 @@ class Canvas(QGraphicsView):
         self._press = None
         self._drag_start = None
         self.show_stitches = False
+        self.underlay_item = None
+        self.move_underlay = False
+        self._pixmaps = {}          # picture key -> QPixmap, so 8K pictures are decoded once
         self.scene_.selectionChanged.connect(self._sel_changed)
 
     # ------------------------------------------------------------- content
@@ -99,6 +125,17 @@ class Canvas(QGraphicsView):
         cross = QPen(QColor("#cfc5b5"), 0, Qt.DashLine)
         self.scene_.addLine(hw / 2, 0, hw / 2, hh, cross).setZValue(-9)
         self.scene_.addLine(0, hh / 2, hw, hh / 2, cross).setZValue(-9)
+        self.underlay_item = None
+        u = design.underlay
+        if u and u.get("visible", True) and design.underlay_image:
+            pm = self._pixmaps.get(u["key"])
+            if pm is None:
+                pm = QPixmap()
+                pm.loadFromData(design.underlay_image)
+                self._pixmaps = {u["key"]: pm}
+            self.underlay_item = UnderlayItem(pm, u)
+            self.scene_.addItem(self.underlay_item)
+            self.set_move_underlay(self.move_underlay)
         for z, sh in enumerate(design.shapes):
             it = ShapeItem(sh)
             it.setZValue(z)
@@ -136,6 +173,16 @@ class Canvas(QGraphicsView):
             it = self.scene_.addPath(path, pen)
             it.setZValue(1000)
             self.stitch_items.append(it)
+
+    def set_move_underlay(self, on):
+        self.move_underlay = on
+        if self.underlay_item is not None:
+            self.underlay_item.setFlag(QGraphicsItem.ItemIsMovable, on)
+            self.underlay_item.setFlag(QGraphicsItem.ItemIsSelectable, on)
+            self.underlay_item.setZValue(5000 if on else -5)
+        for it in self.items_by_id.values():
+            it.setFlag(QGraphicsItem.ItemIsMovable, not on)
+            it.setFlag(QGraphicsItem.ItemIsSelectable, not on)
 
     def fit(self):
         self.fitInView(self.scene_.sceneRect(), Qt.KeepAspectRatio)
@@ -224,6 +271,13 @@ class Canvas(QGraphicsView):
         p = self.mapToScene(e.position().toPoint())
         if self.tool == "select":
             super().mouseReleaseEvent(e)
+            u = self.underlay_item
+            if self.move_underlay and u is not None:
+                dx, dy = u.pos().x() - u.base[0], u.pos().y() - u.base[1]
+                if abs(dx) > 1e-6 or abs(dy) > 1e-6:
+                    u.base = (u.pos().x(), u.pos().y())
+                    self.underlayMoved.emit(dx, dy)
+                return
             moved = [it for it in self.scene_.selectedItems() if isinstance(it, ShapeItem) and
                      (abs(it.pos().x()) > 1e-6 or abs(it.pos().y()) > 1e-6)]
             if moved:

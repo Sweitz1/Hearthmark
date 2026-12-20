@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="76mm" height="76mm" viewBox="0 0 76 76">
+  <title>Star patch</title>
+  <circle cx="38" cy="38" r="35" fill="#1b2a4a"/>
+  <polygon points="38.00,16.00 43.29,30.72 58.92,31.20 46.56,40.78 50.93,55.80 38.00,47.00 25.07,55.80 29.44,40.78 17.08,31.20 32.71,30.72" fill="#f2ead8"/>
+  <circle cx="38" cy="38" r="35" fill="none" stroke="#c9a227" stroke-width="3"/>
+  <circle cx="38" cy="38" r="28" fill="none" stroke="#c9a227" stroke-width="0.6"/>
+</svg>

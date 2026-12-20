@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher installed as /usr/bin/hearthmark
+exec python3 -I -c 'import sys; sys.path.insert(0, "/usr/lib/hearthmark"); from hearthmark.cli import main; sys.exit(main())' "$@"

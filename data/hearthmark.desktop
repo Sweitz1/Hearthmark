@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Hearthmark
+GenericName=Design studio
+Comment=Design embroidery for your 8-needle machine
+Exec=hearthmark open %f
+Icon=hearthmark
+Terminal=false
+Categories=Graphics;VectorGraphics;
+MimeType=application/x-hearthmark;image/svg+xml;image/png;image/jpeg;
+Keywords=embroidery;stitch;DST;PES;design;leather;
+StartupWMClass=hearthmark

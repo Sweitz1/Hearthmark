@@ -1,0 +1,867 @@
+"""The Hearthmark window: start screen and workspace."""
+import json
+import os
+import sys
+
+from PySide6.QtCore import Qt, QSettings, QSize
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QUndoCommand, QUndoStack
+from PySide6.QtWidgets import (QApplication, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
+                               QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
+from shapely import affinity
+
+from .. import __version__, checks, colors, export, fabrics, hoops, importers, render, stitches
+from ..model import Design, Shape
+from . import dialogs
+from .canvas import Canvas
+from .style import STYLE
+
+CARDS = [
+    ("embroider", "Embroider it", "A stitch file for the 8-needle machine", True),
+    ("leather", "Emboss or tool leather", "Coming in a later version", False),
+    ("print", "Print a tool or prototype", "Coming in a later version", False),
+    ("casting", "Make a casting pattern", "Coming in a later version", False),
+    ("draw", "Just draw", "Shapes, text and pictures; save as SVG or PNG", True),
+    ("open", "Open a design", "A Hearthmark design, a drawing, a picture or a stitch file", True),
+]
+
+STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only")]
+
+OPEN_FILTER = ("Everything Hearthmark opens (*.hmk *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
+               "Hearthmark designs (*.hmk);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
+               "Embroidery files (%s)") % (" ".join("*" + e for e in importers.STITCH_TYPES),
+                                            " ".join("*" + e for e in importers.STITCH_TYPES))
+
+
+def home_folder(*parts):
+    p = os.path.join(os.path.expanduser("~/Hearthmark"), *parts)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+class Snapshot(QUndoCommand):
+    """Undo step: the whole design before and after a change (designs are small, so this is simple and safe)."""
+
+    def __init__(self, win, before, after, label):
+        super().__init__(label)
+        self.win, self.before, self.after = win, before, after
+        self.first = True
+
+    def redo(self):
+        if self.first:
+            self.first = False
+            return
+        self.win.load_state(self.after)
+
+    def undo(self):
+        self.win.load_state(self.before)
+
+
+class StartPage(QWidget):
+    def __init__(self, win):
+        super().__init__()
+        self.setObjectName("page")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(48, 40, 48, 40)
+        t = QLabel("What would you like to make?")
+        t.setObjectName("title")
+        lay.addWidget(t)
+        sub = QLabel("Hearthmark %s  ·  pick a card to begin" % __version__)
+        sub.setObjectName("subtitle")
+        lay.addWidget(sub)
+        grid = QGridLayout()
+        grid.setSpacing(16)
+        for i, (key, name, line, enabled) in enumerate(CARDS):
+            b = QPushButton("%s\n%s" % (name, line))
+            b.setObjectName("card")
+            b.setEnabled(enabled)
+            b.setMinimumSize(QSize(260, 100))
+            b.clicked.connect(lambda _=False, k=key: win.start(k))
+            grid.addWidget(b, i // 3, i % 3)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
+        lay.addLayout(grid)
+        lay.addStretch(1)
+        row = QHBoxLayout()
+        samples = QPushButton("Open a sample design")
+        samples.clicked.connect(win.open_sample)
+        row.addWidget(samples)
+        helpb = QPushButton("Help")
+        helpb.clicked.connect(lambda: dialogs.HelpDialog(win).exec())
+        row.addWidget(helpb)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+
+class Workspace(QWidget):
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.setObjectName("page")
+        outer = QHBoxLayout(self)
+        # ---- left: tools
+        left = QVBoxLayout()
+        self.tool_buttons = {}
+        for key, label in (("select", "Select and move"), ("rect", "Rectangle"), ("ellipse", "Oval"),
+                           ("pen", "Pen (click points)"), ("line", "Line")):
+            b = QPushButton(label)
+            b.setObjectName("tool")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, k=key: self.set_tool(k))
+            left.addWidget(b)
+            self.tool_buttons[key] = b
+        left.addSpacing(12)
+        self.add_buttons = []
+        for label, fn in (("Add picture or drawing", win.add_artwork), ("Add text", win.add_text)):
+            b = QPushButton(label)
+            b.setObjectName("tool")
+            b.clicked.connect(fn)
+            left.addWidget(b)
+            self.add_buttons.append(b)
+        left.addStretch(1)
+        outer.addLayout(left)
+        # ---- middle: canvas + hint
+        mid = QVBoxLayout()
+        self.hint = QLabel()
+        self.hint.setObjectName("hint")
+        self.hint.setWordWrap(True)
+        mid.addWidget(self.hint)
+        self.canvas = Canvas()
+        mid.addWidget(self.canvas, 1)
+        view_row = QHBoxLayout()
+        self.view_art = QPushButton("Show artwork")
+        self.view_st = QPushButton("Show stitches")
+        for b in (self.view_art, self.view_st):
+            b.setCheckable(True)
+            view_row.addWidget(b)
+        self.view_art.setChecked(True)
+        self.view_art.clicked.connect(lambda: win.set_view(False))
+        self.view_st.clicked.connect(lambda: win.set_view(True))
+        fit = QPushButton("Zoom to hoop")
+        fit.clicked.connect(self.canvas.fit)
+        view_row.addWidget(fit)
+        view_row.addStretch(1)
+        self.size_label = QLabel()
+        view_row.addWidget(self.size_label)
+        mid.addLayout(view_row)
+        outer.addLayout(mid, 1)
+        # ---- right: panels
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumWidth(420)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        panel = QWidget()
+        self.right = QVBoxLayout(panel)
+        scroll.setWidget(panel)
+        outer.addWidget(scroll)
+        self._build_design_box()
+        self._build_shape_box()
+        self._build_needle_box()
+        self._build_check_box()
+        self._build_actions()
+        self.right.addStretch(1)
+        for cb in panel.findChildren(QComboBox):
+            cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            cb.setMinimumContentsLength(12)
+        self.set_tool("select")
+
+    # ---- panels
+    def _build_design_box(self):
+        g = QGroupBox("Your design")
+        f = QVBoxLayout(g)
+        self.name = QLineEdit()
+        self.name.editingFinished.connect(lambda: self.win.change("Rename", lambda d: setattr(d, "name", self.name.text().strip() or d.name)))
+        f.addWidget(self.name)
+        self.hoop = QComboBox()
+        for k, label, w, h in hoops.HOOPS:
+            self.hoop.addItem("Hoop: " + label, k)
+        self.hoop.activated.connect(lambda i: self.win.change("Change hoop", lambda d: setattr(d, "hoop", self.hoop.itemData(i))))
+        f.addWidget(self.hoop)
+        self.fabric = QComboBox()
+        for fab in fabrics.FABRICS.values():
+            self.fabric.addItem("Fabric: " + fab.name, fab.key)
+        self.fabric.activated.connect(lambda i: self.win.change("Change fabric", lambda d: setattr(d, "fabric", self.fabric.itemData(i))))
+        f.addWidget(self.fabric)
+        row = QHBoxLayout()
+        b = QPushButton("Fit to hoop")
+        b.clicked.connect(lambda: self.win.change("Fit to hoop", lambda d: d.fit_to_hoop()))
+        row.addWidget(b)
+        self.longest = QDoubleSpinBox()
+        self.longest.setRange(5, 400)
+        self.longest.setDecimals(0)
+        self.longest.setSuffix(" mm (longest side)")
+        self.longest.setKeyboardTracking(False)
+        self.longest.valueChanged.connect(lambda v: self.win.change("Resize", lambda d: d.scale_to(v)))
+        row.addWidget(self.longest)
+        f.addLayout(row)
+        self.right.addWidget(g)
+        self.design_box = g
+
+    def _build_shape_box(self):
+        g = QGroupBox("Selected shape")
+        f = QVBoxLayout(g)
+        self.shape_info = QLabel("Click a shape on the canvas.")
+        self.shape_info.setWordWrap(True)
+        f.addWidget(self.shape_info)
+        row = QHBoxLayout()
+        self.color_btn = QPushButton("Thread color")
+        self.color_btn.clicked.connect(self.win.pick_shape_color)
+        row.addWidget(self.color_btn)
+        self.stitch_kind = QComboBox()
+        for k, label in STITCH_LABELS:
+            self.stitch_kind.addItem("Stitch: " + label, k)
+        self.stitch_kind.activated.connect(lambda i: self.win.change_selected("Change stitch",
+                                                                             stitch=self.stitch_kind.itemData(i)))
+        row.addWidget(self.stitch_kind)
+        f.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel("Fill direction"))
+        self.angle = QSpinBox()
+        self.angle.setRange(0, 179)
+        self.angle.setSuffix("°")
+        self.angle.setKeyboardTracking(False)
+        self.angle.valueChanged.connect(lambda v: self.win.change_selected("Fill direction", angle=float(v)))
+        row2.addWidget(self.angle)
+        f.addLayout(row2)
+        row3 = QHBoxLayout()
+        for label, fn in (("Rotate 15°", lambda: self.win.transform_selected("rotate", 15)),
+                          ("Bigger", lambda: self.win.transform_selected("scale", 1.1)),
+                          ("Smaller", lambda: self.win.transform_selected("scale", 1 / 1.1))):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row3.addWidget(b)
+        f.addLayout(row3)
+        row4 = QHBoxLayout()
+        for label, fn in (("Sew earlier", lambda: self.win.reorder_selected(-1)),
+                          ("Sew later", lambda: self.win.reorder_selected(1)),
+                          ("Delete", self.win.delete_selected)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row4.addWidget(b)
+        f.addLayout(row4)
+        self.right.addWidget(g)
+        self.shape_box = g
+
+    def _build_needle_box(self):
+        g = QGroupBox("Needles (8)")
+        f = QGridLayout(g)
+        self.needle_btns = []
+        for n in range(1, colors.NEEDLES + 1):
+            b = QPushButton("%d" % n)
+            b.setFixedSize(QSize(44, 34))
+            b.clicked.connect(lambda _=False, k=n: self.win.pick_needle_color(k))
+            lab = QLabel("not used")
+            f.addWidget(b, n - 1, 0)
+            f.addWidget(lab, n - 1, 1)
+            self.needle_btns.append((b, lab))
+        self.merge_btn = QPushButton("Merge to 8 colors")
+        self.merge_btn.clicked.connect(lambda: self.win.change("Merge colors", lambda d: d.merge_to_needles()))
+        f.addWidget(self.merge_btn, colors.NEEDLES, 0, 1, 2)
+        self.right.addWidget(g)
+        self.needle_box = g
+
+    def _build_check_box(self):
+        g = QGroupBox("Check")
+        self.check_lay = QVBoxLayout(g)
+        self.right.addWidget(g)
+        self.check_box = g
+
+    def _build_actions(self):
+        self.make_btn = QPushButton("Make stitches")
+        self.make_btn.setObjectName("primary")
+        self.make_btn.clicked.connect(self.win.make_stitches)
+        self.play_btn = QPushButton("Play stitching")
+        self.play_btn.clicked.connect(self.win.play)
+        self.export_btn = QPushButton("Export for my machine")
+        self.export_btn.setObjectName("primary")
+        self.export_btn.clicked.connect(self.win.export_machine)
+        self.draw_export = QPushButton("Save as picture (SVG or PNG)")
+        self.draw_export.setObjectName("primary")
+        self.draw_export.clicked.connect(self.win.export_picture)
+        for b in (self.make_btn, self.play_btn, self.export_btn, self.draw_export):
+            self.right.addWidget(b)
+
+    def set_tool(self, key):
+        for k, b in self.tool_buttons.items():
+            b.setChecked(k == key)
+        self.canvas.set_tool(key)
+        tips = {"select": "Click a shape to change it. Drag to move it.",
+                "rect": "Drag on the hoop to draw a rectangle.",
+                "ellipse": "Drag on the hoop to draw an oval or circle.",
+                "pen": "Click to place corners. Double-click to close the shape.",
+                "line": "Click to place points. Double-click to finish the line."}
+        self.hint.setText(tips[key])
+
+    def show_checks(self, problems):
+        while self.check_lay.count():
+            it = self.check_lay.takeAt(0)
+            if it.widget():
+                it.widget().setParent(None)
+        if not problems:
+            self.check_lay.addWidget(QLabel("No problems found."))
+        mark = {"stop": "Must fix: ", "warn": "Look at: ", "info": "Good to know: "}
+        for p in problems:
+            box = QWidget()
+            row = QHBoxLayout(box)
+            row.setContentsMargins(0, 0, 0, 0)
+            lab = QLabel(mark[p.level] + p.message)
+            lab.setWordWrap(True)
+            if p.level == "stop":
+                lab.setStyleSheet("color: #8a1c1c;")
+            row.addWidget(lab, 1)
+            if p.fix:
+                b = QPushButton(p.fix_label)
+                b.clicked.connect(lambda _=False, fx=p.fix: self.win.apply_fix(fx))
+                row.addWidget(b)
+            self.check_lay.addWidget(box)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Hearthmark")
+        self.design = Design()
+        self.plan = None
+        self.locked_plan = False       # True when showing a stitch file opened from disk
+        self.mode = "embroider"
+        self.path = None
+        self.dirty = False
+        self.undo = QUndoStack(self)
+        self.undo.setUndoLimit(0)      # unlimited
+        self.stack = QStackedWidget()
+        self.start_page = StartPage(self)
+        self.work = Workspace(self)
+        self.stack.addWidget(self.start_page)
+        self.stack.addWidget(self.work)
+        self.setCentralWidget(self.stack)
+        self._menus()
+        c = self.work.canvas
+        c.shapeDrawn.connect(self.add_drawn)
+        c.moved.connect(self.moved)
+        c.selectionChanged.connect(self.selection_changed)
+        self.resize(1360, 860)
+
+    # ------------------------------------------------------------ menus
+    def _menus(self):
+        tb = self.addToolBar("Main")
+        tb.setMovable(False)
+        def act(label, fn, key=None):
+            a = QAction(label, self)
+            a.triggered.connect(fn)
+            if key:
+                a.setShortcut(QKeySequence(key))
+            tb.addAction(a)
+            return a
+        act("Home", self.go_home)
+        act("Open", self.open_dialog, QKeySequence.Open)
+        act("Save", self.save, QKeySequence.Save)
+        act("Save as", self.save_as, QKeySequence.SaveAs)
+        tb.addSeparator()
+        u = self.undo.createUndoAction(self, "Undo")
+        u.setShortcut(QKeySequence.Undo)
+        r = self.undo.createRedoAction(self, "Redo")
+        r.setShortcut(QKeySequence.Redo)
+        tb.addAction(u)
+        tb.addAction(r)
+        tb.addSeparator()
+        act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
+        d = QAction(self)
+        d.setShortcut(QKeySequence.Delete)
+        d.triggered.connect(self.delete_selected)
+        self.addAction(d)
+
+    # ------------------------------------------------------------ navigation
+    def go_home(self):
+        if self.maybe_save():
+            self.stack.setCurrentWidget(self.start_page)
+
+    def start(self, key):
+        if key == "open":
+            self.open_dialog()
+            return
+        if not self.maybe_save():
+            return
+        if key == "embroider":
+            dlg = dialogs.StartEmbroidery(self)
+            if not dlg.exec():
+                return
+            self.new_design(Design(name="New embroidery", hoop=dlg.hoop(), fabric=dlg.fabric()), "embroider")
+        elif key == "draw":
+            self.new_design(Design(name="New drawing", hoop="8x8"), "draw")
+
+    def new_design(self, design, mode, path=None):
+        self.design = design
+        self.mode = mode
+        self.path = path
+        self.plan = None
+        self.locked_plan = False
+        self.dirty = False
+        self.undo.clear()
+        self.stack.setCurrentWidget(self.work)
+        self.set_view(False)
+        self.refresh()
+        self.work.canvas.fit()
+        if not design.shapes:
+            self.work.hint.setText("Add artwork: press \u201cAdd picture or drawing\u201d or \u201cAdd text\u201d, "
+                                   "or draw with the shape tools on the left.")
+
+    # ------------------------------------------------------------ state + undo
+    def state(self):
+        return json.dumps(self.design.to_json())
+
+    def load_state(self, text):
+        hist = self.design.history
+        self.design = Design.from_json(json.loads(text))
+        self.design.history = hist
+        self.plan = None
+        self.dirty = True
+        self.refresh()
+
+    def change(self, label, fn):
+        before = self.state()
+        fn(self.design)
+        after = self.state()
+        if after == before:
+            self.refresh()
+            return
+        self.undo.push(Snapshot(self, before, after, label))
+        self.plan = None
+        self.dirty = True
+        self.refresh()
+
+    def selected_shapes(self):
+        ids = set(self.work.canvas.selected_ids())
+        return [s for s in self.design.shapes if s.id in ids]
+
+    def change_selected(self, label, **attrs):
+        if not self.selected_shapes():
+            return
+        ids = set(self.work.canvas.selected_ids())
+
+        def fn(d):
+            for s in d.shapes:
+                if s.id in ids:
+                    for k, v in attrs.items():
+                        setattr(s, k, v)
+        self.change(label, fn)
+
+    # ------------------------------------------------------------ refresh
+    def refresh(self):
+        w = self.work
+        d = self.design
+        emb = self.mode == "embroider"
+        if self.plan is None and self.locked_plan:
+            self.locked_plan = False
+        w.canvas.show_stitches = w.view_st.isChecked() and self.plan is not None
+        w.canvas.set_design(d, self.plan)
+        w.name.setText(d.name)
+        w.hoop.setCurrentIndex(max(0, w.hoop.findData(d.hoop)))
+        w.fabric.setCurrentIndex(max(0, w.fabric.findData(d.fabric)))
+        w.fabric.setVisible(emb)
+        b = d.bounds()
+        w.longest.blockSignals(True)
+        if b:
+            longest = max(b[2] - b[0], b[3] - b[1])
+            w.longest.setValue(longest)
+            w.size_label.setText("Design size: %.0f x %.0f mm (%.1f x %.1f in)" % (
+                b[2] - b[0], b[3] - b[1], (b[2] - b[0]) / 25.4, (b[3] - b[1]) / 25.4))
+        else:
+            w.size_label.setText("")
+        w.longest.blockSignals(False)
+        for box in (w.needle_box, w.check_box, w.make_btn, w.play_btn, w.export_btn):
+            box.setVisible(emb)
+        w.draw_export.setVisible(not emb)
+        w.view_st.setVisible(emb)
+        w.view_art.setVisible(emb)
+        w.shape_box.setVisible(not self.locked_plan)
+        w.longest.setVisible(not self.locked_plan)
+        for b in list(w.tool_buttons.values()) + w.add_buttons:
+            b.setEnabled(not self.locked_plan)
+        if emb:
+            if not self.locked_plan:
+                d.assign_needles()
+            for n, (btn, lab) in enumerate(w.needle_btns, start=1):
+                col = d.needles.get(n)
+                if col:
+                    btn.setStyleSheet("background: %s; color: %s;" % (col, "#000" if sum(colors.hex_to_rgb(col)) > 380 else "#fff"))
+                    lab.setText("%s  %s" % (colors.thread_name(col), col))
+                else:
+                    btn.setStyleSheet("")
+                    lab.setText("not used")
+            w.merge_btn.setVisible(len(d.colors_used()) > colors.NEEDLES)
+            w.show_checks(checks.check(d, self.plan) if not self.locked_plan else [])
+            w.play_btn.setEnabled(self.plan is not None)
+            w.export_btn.setEnabled(bool(d.shapes) or self.locked_plan)
+            w.make_btn.setEnabled(bool(d.shapes))
+        self.selection_changed(w.canvas.selected_ids())
+        title = "%s%s - Hearthmark" % ("*" if self.dirty else "", d.name)
+        self.setWindowTitle(title)
+
+    def selection_changed(self, ids):
+        w = self.work
+        sel = [s for s in self.design.shapes if s.id in set(ids)]
+        for wid in (w.color_btn, w.stitch_kind, w.angle):
+            wid.setEnabled(bool(sel))
+        if not sel:
+            w.shape_info.setText("Click a shape on the canvas.")
+            w.color_btn.setStyleSheet("")
+            return
+        s = sel[0]
+        x0, y0, x1, y1 = s.geometry.bounds
+        what = "area" if s.is_area else "line"
+        w.shape_info.setText("%d selected. %s, %.0f x %.0f mm, %s (%s)." % (
+            len(sel), what.capitalize(), x1 - x0, y1 - y0, colors.thread_name(s.color), s.color))
+        w.color_btn.setStyleSheet("background: %s; color: %s;" % (s.color, "#000" if sum(colors.hex_to_rgb(s.color)) > 380 else "#fff"))
+        w.stitch_kind.setCurrentIndex(max(0, w.stitch_kind.findData(s.stitch)))
+        w.angle.blockSignals(True)
+        w.angle.setValue(int(s.angle) % 180)
+        w.angle.blockSignals(False)
+
+    def set_view(self, stitches_view):
+        w = self.work
+        w.view_art.setChecked(not stitches_view)
+        w.view_st.setChecked(stitches_view)
+        if self.locked_plan:
+            w.view_art.setChecked(False)
+            w.view_st.setChecked(True)
+        if stitches_view and self.plan is None and self.design.shapes:
+            self.make_stitches()
+            return
+        self.refresh()
+
+    # ------------------------------------------------------------ editing
+    def add_shapes(self, shapes, label, fit=False):
+        if not shapes:
+            QMessageBox.information(self, "Nothing found", "No shapes were found to add.")
+            return
+        def fn(d):
+            if fit and not d.shapes:
+                d.shapes.extend(shapes)
+                d.fit_to_hoop(0.8)
+            elif fit:
+                tmp = Design(hoop=d.hoop, shapes=shapes)
+                tmp.fit_to_hoop(0.6)
+                d.shapes.extend(tmp.shapes)
+            else:
+                d.shapes.extend(shapes)
+        self.change(label, fn)
+        self.work.canvas.select_ids({s.id for s in shapes})
+        self.work.set_tool("select")
+
+    def add_drawn(self, geom):
+        cols = self.design.colors_used()
+        color = cols[-1] if cols else "#1b2a4a"
+        self.add_shapes([Shape(geometry=geom, color=color, name="Drawn shape")], "Draw shape")
+
+    def add_artwork(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Add a picture or drawing", home_folder(),
+                                              "Pictures and drawings (*.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+        if not path:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            if path.lower().endswith(".svg"):
+                shapes = importers.load_svg(path)
+            else:
+                limit = colors.NEEDLES if self.mode == "embroider" else 16
+                hw, hh = self.design.hoop_size()
+                shapes = importers.trace_image(path, max_colors=limit, width_mm=min(hw, hh) * 0.8)
+        except Exception as e:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Could not add it", "Hearthmark could not read this file.\n\n%s" % e)
+            return
+        QApplication.restoreOverrideCursor()
+        self.add_shapes(shapes, "Add artwork", fit=True)
+
+    def add_text(self):
+        dlg = dialogs.TextDialog(self)
+        if not dlg.exec() or not dlg.text.text().strip():
+            return
+        cols = self.design.colors_used()
+        shapes = importers.text_shapes(dlg.text.text().strip(), dlg.font.currentText(), dlg.height.value(),
+                                       color=cols[0] if cols else "#1b2a4a", bold=dlg.bold.isChecked())
+        hw, hh = self.design.hoop_size()
+        for s in shapes:
+            x0, y0, x1, y1 = s.geometry.bounds
+            s.geometry = affinity.translate(s.geometry, hw / 2 - (x0 + x1) / 2, hh / 2 - (y0 + y1) / 2)
+        self.add_shapes(shapes, "Add text")
+
+    def moved(self, dx, dy, ids):
+        ids = set(ids)
+
+        def fn(d):
+            for s in d.shapes:
+                if s.id in ids:
+                    s.geometry = affinity.translate(s.geometry, dx, dy)
+        self.change("Move", fn)
+        self.work.canvas.select_ids(ids)
+
+    def transform_selected(self, kind, amount):
+        ids = set(self.work.canvas.selected_ids())
+        if not ids:
+            return
+        sel = [s for s in self.design.shapes if s.id in ids]
+        xs0, ys0, xs1, ys1 = zip(*(s.geometry.bounds for s in sel))
+        c = ((min(xs0) + max(xs1)) / 2, (min(ys0) + max(ys1)) / 2)
+
+        def fn(d):
+            for s in d.shapes:
+                if s.id in ids:
+                    if kind == "rotate":
+                        s.geometry = affinity.rotate(s.geometry, amount, origin=c)
+                    else:
+                        s.geometry = affinity.scale(s.geometry, amount, amount, origin=c)
+                        if s.line_width:
+                            s.line_width *= amount
+        self.change("Rotate" if kind == "rotate" else "Resize", fn)
+        self.work.canvas.select_ids(ids)
+
+    def reorder_selected(self, step):
+        ids = set(self.work.canvas.selected_ids())
+        if not ids:
+            return
+
+        def fn(d):
+            order = list(d.shapes)
+            idx = [i for i, s in enumerate(order) if s.id in ids]
+            for i in (idx if step < 0 else reversed(idx)):
+                j = i + step
+                if 0 <= j < len(order) and order[j].id not in ids:
+                    order[i], order[j] = order[j], order[i]
+            d.shapes = order
+        self.change("Change sewing order", fn)
+        self.work.canvas.select_ids(ids)
+
+    def delete_selected(self):
+        ids = set(self.work.canvas.selected_ids())
+        if ids:
+            self.change("Delete", lambda d: setattr(d, "shapes", [s for s in d.shapes if s.id not in ids]))
+
+    def pick_shape_color(self):
+        sel = self.selected_shapes()
+        if not sel:
+            return
+        c = QColorDialog.getColor(QColor(sel[0].color), self, "Thread color")
+        if c.isValid():
+            self.change_selected("Change color", color=c.name())
+
+    def pick_needle_color(self, n):
+        old = self.design.needles.get(n)
+        if not old:
+            return
+        c = QColorDialog.getColor(QColor(old), self, "Thread on needle %d" % n)
+        if not c.isValid():
+            return
+        new = c.name()
+
+        def fn(d):
+            for s in d.shapes:
+                if s.color.lower() == old.lower():
+                    s.color = new
+            d.needles[n] = new
+        self.change("Change needle %d" % n, fn)
+
+    def apply_fix(self, fix):
+        msg = []
+        self.change("Fix", lambda d: msg.append(checks.apply_fix(d, fix)))
+        if fix == "lighten" or self.work.view_st.isChecked():
+            self.make_stitches()
+        if msg and msg[0]:
+            self.statusBar().showMessage(msg[0], 8000)
+
+    # ------------------------------------------------------------ stitches
+    def make_stitches(self):
+        if not self.design.shapes:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self.plan = stitches.plan(self.design)
+        finally:
+            QApplication.restoreOverrideCursor()
+        w = self.work
+        w.view_st.setChecked(True)
+        w.view_art.setChecked(False)
+        self.refresh()
+        self.statusBar().showMessage("{:,} stitches, about {} minutes to sew.".format(
+            self.plan.stitch_count(), max(1, round(self.plan.minutes()))), 10000)
+
+    def play(self):
+        if self.plan is None:
+            self.make_stitches()
+        if self.plan is not None:
+            dialogs.Simulator(self, self.plan, self.design.hoop).exec()
+
+    def export_machine(self):
+        if self.plan is None:
+            self.make_stitches()
+        if self.plan is None:
+            return
+        problems = checks.check(self.design, self.plan)
+        stops = [p for p in problems if p.level == "stop"]
+        if stops and not self.locked_plan:
+            QMessageBox.warning(self, "Fix this first", "\n".join(p.message for p in stops) +
+                                "\n\nUse the Fix buttons in the Check list.")
+            return
+        home_folder("Exports")
+        dlg = dialogs.ExportDialog(self, self.design.name)
+        if not dlg.exec():
+            return
+        target = dlg.target()
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            export.write_machine_file(self.plan, self.design, target)
+            done = [target]
+            if dlg.sheet.isChecked():
+                sheet = os.path.splitext(target)[0] + "-thread-sheet.pdf"
+                export.thread_sheet_pdf(self.plan, self.design, sheet)
+                done.append(sheet)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Could not save", "The file could not be saved.\n\n%s" % e)
+            return
+        QMessageBox.information(self, "Saved", "Saved:\n" + "\n".join(done) +
+                                "\n\nIf this is a USB stick, eject it safely before unplugging it.")
+
+    def export_picture(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save as picture", os.path.join(home_folder("Exports"), self.design.name),
+                                              "SVG drawing (*.svg);;PNG picture (*.png)")
+        if not path:
+            return
+        if not path.lower().endswith((".svg", ".png")):
+            path += ".svg"
+        if path.lower().endswith(".svg"):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(export.design_svg(self.design))
+        else:
+            render.design_image(self.design, px_per_mm=12).save(path)
+        self.statusBar().showMessage("Saved %s" % path, 8000)
+
+    # ------------------------------------------------------------ files
+    def open_sample(self):
+        from ..cli import _data_dir
+        path, _ = QFileDialog.getOpenFileName(self, "Open a sample design", _data_dir("samples"), "Samples (*.svg *.hmk)")
+        if path:
+            self.open_path(path)
+
+    def open_dialog(self):
+        if not self.maybe_save():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Open", home_folder("Designs"), OPEN_FILTER)
+        if path:
+            self.open_path(path)
+
+    def open_path(self, path):
+        ext = os.path.splitext(path)[1].lower()
+        try:
+            if ext == ".hmk":
+                d = Design.load(path)
+                self.new_design(d, "embroider", path)
+            elif ext in importers.STITCH_TYPES:
+                blocks = importers.load_stitch_file(path)
+                d = Design(name=os.path.splitext(os.path.basename(path))[0])
+                plan = stitches.StitchPlan()
+                xs = [x for c, segs in blocks for seg in segs for x, y in seg]
+                ys = [y for c, segs in blocks for seg in segs for x, y in seg]
+                if not xs:
+                    raise ValueError("The file has no stitches.")
+                # choose the smallest hoop that holds it, and centre it
+                w, h = max(xs) - min(xs), max(ys) - min(ys)
+                for k, label, hw, hh in hoops.HOOPS:
+                    if w <= hw and h <= hh:
+                        d.hoop = k
+                        break
+                hw, hh = hoops.size(d.hoop)
+                dx, dy = hw / 2 - (max(xs) + min(xs)) / 2, hh / 2 - (max(ys) + min(ys)) / 2
+                for i, (col, segs) in enumerate(blocks):
+                    needle = (i % colors.NEEDLES) + 1
+                    b = stitches.Block(color=col, needle=needle)
+                    for seg in segs:
+                        if b.points:
+                            b.points.append((b.points[-1][0], b.points[-1][1], stitches.TRIM))
+                        b.points.append((seg[0][0] + dx, seg[0][1] + dy, stitches.JUMP))
+                        b.points += [(x + dx, y + dy, stitches.STITCH) for x, y in seg]
+                    plan.blocks.append(b)
+                    d.needles.setdefault(needle, col)
+                needles = dict(d.needles)
+                self.new_design(d, "embroider")
+                d.needles = needles
+                self.plan = plan
+                self.locked_plan = True
+                self.work.view_st.setChecked(True)
+                self.work.view_art.setChecked(False)
+                self.refresh()
+                self.work.export_btn.setEnabled(True)
+                self.work.hint.setText("This is a stitch file. You can play it, or export it for another machine. "
+                                       "Its shapes can't be edited.")
+            else:
+                d = Design(name=os.path.splitext(os.path.basename(path))[0], hoop=QSettings().value("hoop", "5x7"),
+                           fabric=QSettings().value("fabric", "cotton"))
+                self.new_design(d, "embroider")
+                QApplication.setOverrideCursor(Qt.WaitCursor)
+                try:
+                    shapes = importers.load_any(path) if ext == ".svg" else importers.trace_image(path)
+                finally:
+                    QApplication.restoreOverrideCursor()
+                self.add_shapes(shapes, "Add artwork", fit=True)
+                self.work.canvas.select_ids(set())
+                self.undo.clear()
+                self.dirty = False
+                self.refresh()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Could not open", "Hearthmark could not open this file.\n\n%s" % e)
+
+    def save(self):
+        if not self.path:
+            return self.save_as()
+        try:
+            prev = render.png_bytes(render.design_image(self.design, px_per_mm=2))
+            self.design.save(self.path, preview_png=prev)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Could not save", str(e))
+            return False
+        self.dirty = False
+        self.refresh()
+        self.statusBar().showMessage("Saved %s" % self.path, 6000)
+        return True
+
+    def save_as(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save design", os.path.join(home_folder("Designs"), self.design.name + ".hmk"),
+                                              "Hearthmark design (*.hmk)")
+        if not path:
+            return False
+        if not path.lower().endswith(".hmk"):
+            path += ".hmk"
+        self.path = path
+        return self.save()
+
+    def maybe_save(self):
+        if not self.dirty or not self.design.shapes:
+            return True
+        r = QMessageBox.question(self, "Save changes?", "Save the changes to \u201c%s\u201d?" % self.design.name,
+                                 QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        if r == QMessageBox.Save:
+            return bool(self.save())
+        return r == QMessageBox.Discard
+
+    def closeEvent(self, e):
+        if self.maybe_save():
+            e.accept()
+        else:
+            e.ignore()
+
+
+def run(path=None):
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setOrganizationName("Hearthmark")
+    app.setApplicationName("Hearthmark")
+    app.setApplicationVersion(__version__)
+    app.setDesktopFileName("hearthmark")
+    app.setStyleSheet(STYLE)
+    icon = "/usr/share/icons/hicolor/scalable/apps/hearthmark.svg"
+    if os.path.exists(icon):
+        app.setWindowIcon(QIcon(icon))
+    home_folder("Designs")
+    win = MainWindow()
+    win.show()
+    if path:
+        win.open_path(path)
+    return app.exec()

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="80mm" viewBox="0 0 80 80">
+  <title>Velvet drape medallion</title>
+  <circle cx="40" cy="40" r="30" fill="none" stroke="#c9a227" stroke-width="2.2"/>
+  <ellipse cx="74.00" cy="40.00" rx="1.6" ry="4.2" transform="rotate(90.0 74.00 40.00)" fill="#24472c"/>
+  <ellipse cx="71.95" cy="51.63" rx="1.6" ry="4.2" transform="rotate(110.0 71.95 51.63)" fill="#24472c"/>
+  <ellipse cx="66.05" cy="61.85" rx="1.6" ry="4.2" transform="rotate(130.0 66.05 61.85)" fill="#24472c"/>
+  <ellipse cx="57.00" cy="69.44" rx="1.6" ry="4.2" transform="rotate(150.0 57.00 69.44)" fill="#24472c"/>
+  <ellipse cx="45.90" cy="73.48" rx="1.6" ry="4.2" transform="rotate(170.0 45.90 73.48)" fill="#24472c"/>
+  <ellipse cx="34.10" cy="73.48" rx="1.6" ry="4.2" transform="rotate(190.0 34.10 73.48)" fill="#24472c"/>
+  <ellipse cx="23.00" cy="69.44" rx="1.6" ry="4.2" transform="rotate(210.0 23.00 69.44)" fill="#24472c"/>
+  <ellipse cx="13.95" cy="61.85" rx="1.6" ry="4.2" transform="rotate(230.0 13.95 61.85)" fill="#24472c"/>
+  <ellipse cx="8.05" cy="51.63" rx="1.6" ry="4.2" transform="rotate(250.0 8.05 51.63)" fill="#24472c"/>
+  <ellipse cx="6.00" cy="40.00" rx="1.6" ry="4.2" transform="rotate(270.0 6.00 40.00)" fill="#24472c"/>
+  <ellipse cx="8.05" cy="28.37" rx="1.6" ry="4.2" transform="rotate(290.0 8.05 28.37)" fill="#24472c"/>
+  <ellipse cx="13.95" cy="18.15" rx="1.6" ry="4.2" transform="rotate(310.0 13.95 18.15)" fill="#24472c"/>
+  <ellipse cx="23.00" cy="10.56" rx="1.6" ry="4.2" transform="rotate(330.0 23.00 10.56)" fill="#24472c"/>
+  <ellipse cx="34.10" cy="6.52" rx="1.6" ry="4.2" transform="rotate(350.0 34.10 6.52)" fill="#24472c"/>
+  <ellipse cx="45.90" cy="6.52" rx="1.6" ry="4.2" transform="rotate(370.0 45.90 6.52)" fill="#24472c"/>
+  <ellipse cx="57.00" cy="10.56" rx="1.6" ry="4.2" transform="rotate(390.0 57.00 10.56)" fill="#24472c"/>
+  <ellipse cx="66.05" cy="18.15" rx="1.6" ry="4.2" transform="rotate(410.0 66.05 18.15)" fill="#24472c"/>
+  <ellipse cx="71.95" cy="28.37" rx="1.6" ry="4.2" transform="rotate(430.0 71.95 28.37)" fill="#24472c"/>
+  <path d="M40 22 C46 30 50 34 58 40 C50 46 46 50 40 58 C34 50 30 46 22 40 C30 34 34 30 40 22 Z" fill="#6d1a2a"/>
+  <circle cx="40" cy="40" r="5" fill="#c9a227"/>
+  <circle cx="40" cy="40" r="2" fill="#fff8e1"/>
+</svg>

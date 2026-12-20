@@ -1,0 +1,147 @@
+"""Command line. `hearthmark` alone opens the window; the sub-commands help with scripts and fixing problems."""
+import argparse
+import os
+import platform
+import shutil
+import sys
+
+from . import __version__
+
+
+def _design_from(path, hoop, fabric, size_mm):
+    from . import importers
+    from .model import Design
+    if path.lower().endswith(".hmk"):
+        d = Design.load(path)
+        if hoop:
+            d.hoop = hoop
+        if fabric:
+            d.fabric = fabric
+        return d
+    d = Design(name=os.path.splitext(os.path.basename(path))[0], hoop=hoop or "5x7", fabric=fabric or "cotton")
+    d.shapes = importers.load_any(path, width_mm=size_mm or 90.0) if path.lower().endswith(importers.IMAGE_TYPES) \
+        else importers.load_any(path)
+    if not d.shapes:
+        raise SystemExit("Nothing to stitch was found in %s." % path)
+    if size_mm:
+        d.scale_to(size_mm)
+    else:
+        d.fit_to_hoop(0.8)
+    if len(d.colors_used()) > 8:
+        d.merge_to_needles()
+    return d
+
+
+def cmd_stitch(a):
+    from . import stitches, export, checks
+    d = _design_from(a.input, a.hoop, a.fabric, a.size)
+    plan = stitches.plan(d)
+    for p in checks.check(d, plan):
+        print("[%s] %s" % (p.level, p.message))
+    out = a.output or os.path.splitext(a.input)[0] + ".dst"
+    export.write_machine_file(plan, d, out)
+    print("Wrote %s: %s stitches, %d color changes, %d trims." % (out, "{:,}".format(plan.stitch_count()),
+                                                                 plan.color_changes(), plan.trims()))
+    if not a.no_sheet:
+        sheet = os.path.splitext(out)[0] + "-thread-sheet.pdf"
+        export.thread_sheet_pdf(plan, d, sheet)
+        print("Wrote %s" % sheet)
+    if a.save:
+        d.save(a.save)
+        print("Saved design %s" % a.save)
+    return 0
+
+
+def cmd_check(a):
+    from . import stitches, checks
+    d = _design_from(a.input, a.hoop, a.fabric, None)
+    plan = stitches.plan(d)
+    problems = checks.check(d, plan)
+    for p in problems:
+        print("[%s] %s" % (p.level, p.message))
+    print("%s stitches, about %d minutes." % ("{:,}".format(plan.stitch_count()), round(plan.minutes())))
+    return 1 if any(p.level == "stop" for p in problems) else 0
+
+
+def cmd_samples(a):
+    dest = os.path.expanduser(a.folder)
+    os.makedirs(dest, exist_ok=True)
+    src = _data_dir("samples")
+    n = 0
+    for f in sorted(os.listdir(src)):
+        target = os.path.join(dest, f)
+        if not os.path.exists(target):
+            shutil.copy(os.path.join(src, f), target)
+            n += 1
+    print("Copied %d sample designs to %s" % (n, dest))
+    return 0
+
+
+def cmd_doctor(a):
+    ok = True
+
+    def line(good, label, detail=""):
+        nonlocal ok
+        ok = ok and good
+        print("%-4s %s%s" % ("OK" if good else "FIX", label, ("  (" + detail + ")") if detail else ""))
+
+    line(True, "Hearthmark %s" % __version__, "Python %s on %s" % (platform.python_version(), platform.machine()))
+    for mod, pkg in (("shapely", "python3-shapely"), ("PIL", "python3-pil"), ("reportlab", "python3-reportlab"),
+                     ("numpy", "python3-numpy"), ("PySide6.QtWidgets", "python3-pyside6.qtwidgets"),
+                     ("pyembroidery", "bundled"), ("svgelements", "bundled")):
+        try:
+            __import__(mod)
+            line(True, mod)
+        except Exception as e:  # noqa: BLE001
+            line(False, mod, "install %s: %s" % (pkg, e))
+    for folder in ("~/Hearthmark", "~/Hearthmark/Designs", "~/Hearthmark/Exports"):
+        p = os.path.expanduser(folder)
+        line(os.path.isdir(p) or not os.path.exists(p), folder, "will be created on first start" if not os.path.exists(p) else "")
+    from . import export
+    usb = export.usb_folders()
+    line(True, "USB sticks seen", ", ".join(usb) if usb else "none plugged in")
+    print("All good." if ok else "Some items need fixing (see FIX lines).")
+    return 0 if ok else 1
+
+
+def _data_dir(name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for base in (os.path.join(os.path.dirname(here), "data"), "/usr/share/hearthmark"):
+        p = os.path.join(base, name)
+        if os.path.isdir(p):
+            return p
+    raise SystemExit("Hearthmark's %s folder is missing. Reinstall Hearthmark." % name)
+
+
+def main(argv=None):
+    from . import fabrics, hoops
+    p = argparse.ArgumentParser(prog="hearthmark", description="Hearthmark design studio. Run with no options to open the window.")
+    p.add_argument("--version", action="version", version="Hearthmark %s" % __version__)
+    sub = p.add_subparsers(dest="cmd")
+    s = sub.add_parser("stitch", help="Make a machine embroidery file from an SVG, a picture or a .hmk design")
+    s.add_argument("input")
+    s.add_argument("-o", "--output", help="output file: .dst .pes .jef .exp .vp3 .xxx or .u01 (default .dst)")
+    s.add_argument("--hoop", choices=[h[0] for h in hoops.HOOPS])
+    s.add_argument("--fabric", choices=sorted(fabrics.FABRICS))
+    s.add_argument("--size", type=float, help="longest side in millimetres")
+    s.add_argument("--save", help="also save the design as a .hmk file")
+    s.add_argument("--no-sheet", action="store_true", help="don't write the thread sheet PDF")
+    s.set_defaults(func=cmd_stitch)
+    c = sub.add_parser("check", help="List problems in a design")
+    c.add_argument("input")
+    c.add_argument("--hoop", choices=[h[0] for h in hoops.HOOPS])
+    c.add_argument("--fabric", choices=sorted(fabrics.FABRICS))
+    c.set_defaults(func=cmd_check)
+    sm = sub.add_parser("samples", help="Copy the sample designs to a folder")
+    sm.add_argument("folder", nargs="?", default="~/Hearthmark/Samples")
+    sm.set_defaults(func=cmd_samples)
+    dr = sub.add_parser("doctor", help="Check that Hearthmark is installed correctly")
+    dr.set_defaults(func=cmd_doctor)
+    o = sub.add_parser("open", help="Open the window, optionally with a file")
+    o.add_argument("file", nargs="?")
+    o.set_defaults(func=None)
+    a = p.parse_args(argv)
+    if a.cmd is None or a.cmd == "open":
+        from .gui.app import run
+        return run(getattr(a, "file", None))
+    return a.func(a)

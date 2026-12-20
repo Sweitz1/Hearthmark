@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: hearthmark
+Source: https://github.com/Sweitz1/hearthmark
+
+Files: *
+Copyright: 2026 Hearthmark contributors
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later
+ version. It is distributed WITHOUT ANY WARRANTY. On Debian systems the full
+ license text is in /usr/share/common-licenses/GPL-3.
+
+Files: third_party/pyembroidery/*
+Copyright: 2018-2024 Tatarize and pyembroidery contributors
+License: MIT
+
+Files: third_party/svgelements/*
+Copyright: 2019-2024 Tatarize and svgelements contributors
+License: MIT
+ The MIT license texts are kept beside each library as LICENSE.

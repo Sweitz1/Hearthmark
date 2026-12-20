@@ -170,7 +170,14 @@ def height_png(h, max_mm=None):
     return Image.fromarray((np.clip(v, 0, 1) * 65535).astype(np.uint16))
 
 
-def preview(h, color="#b0814a", px_per_mm=10.0, gloss=0.15, exaggerate=1.5):
+def light_from(angle_deg=135.0, height=0.9):
+    """Lamp direction for shade(): angle around the picture, 135 = top left (the usual)."""
+    import math
+    a = math.radians(angle_deg)
+    return (math.cos(a) * 0.85, -math.sin(a) * 0.85, height)
+
+
+def preview(h, color="#b0814a", px_per_mm=10.0, gloss=0.15, exaggerate=1.5, light=None):
     """Light and shadow picture of a height map in mm, as RGB PIL (lamp at the top left)."""
     from PIL import Image
     from . import colors
@@ -180,18 +187,19 @@ def preview(h, color="#b0814a", px_per_mm=10.0, gloss=0.15, exaggerate=1.5):
     rgb[:] = colors.hex_to_rgb(color)
     # shade() multiplies slopes by strength * width / 256; this makes the slope true millimetres
     strength = px_per_mm * exaggerate * 256.0 / W
-    return Image.fromarray(shade(rgb, h.astype(np.float32), strength=strength, gloss=gloss), "RGB")
+    return Image.fromarray(shade(rgb, h.astype(np.float32), strength=strength, gloss=gloss,
+                                 light=light or light_from()), "RGB")
 
 
-def leather_preview(design, px_per_mm=8.0):
+def leather_preview(design, px_per_mm=8.0, light=None):
     """(tool picture, leather picture) lit, for the preview window."""
     from . import materials
     o = settings(design)
     h, _, k = height_map(design, px_per_mm)
     tool = finished(h, o)
-    tool_img = preview(tool, "#9a9fa6", k, gloss=0.35)
+    tool_img = preview(tool, "#9a9fa6", k, gloss=0.35, light=light)
     after = leather_after(h, o)
-    leather = preview(after * 0.8, "#b58552", k, gloss=0.1)
+    leather = preview(after * 0.8, "#b58552", k, gloss=0.1, light=light)
     # leather grain on top of the pressed design
     rgb, grain, _ = materials.builtin_maps("leather-natural", 256)
     from PIL import Image

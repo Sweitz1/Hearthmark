@@ -103,8 +103,11 @@ class Workspace(QWidget):
         self.win = win
         self.setObjectName("page")
         outer = QHBoxLayout(self)
+        self.outer = outer
         # ---- left: tools
-        left = QVBoxLayout()
+        self.left_panel = QWidget()
+        left = QVBoxLayout(self.left_panel)
+        left.setContentsMargins(0, 0, 0, 0)
         self.tool_buttons = {}
         for key, label in (("select", "Select and move"), ("rect", "Rectangle"), ("ellipse", "Oval"),
                            ("pen", "Pen (click points)"), ("line", "Line")):
@@ -125,15 +128,33 @@ class Workspace(QWidget):
             left.addWidget(b)
             self.add_buttons.append(b)
         left.addStretch(1)
-        outer.addLayout(left)
+        outer.addWidget(self.left_panel)
         # ---- middle: canvas + hint
         mid = QVBoxLayout()
+        from .studio import Segmented
+        self.studio_bar = QWidget()
+        sb = QHBoxLayout(self.studio_bar)
+        sb.setContentsMargins(0, 0, 0, 0)
+        self.center_switch = Segmented([("design", "Design"), ("blueprint", "Blueprint"), ("split", "Split")])
+        self.center_switch.changed.connect(self.set_center)
+        sb.addWidget(self.center_switch)
+        sb.addStretch(1)
+        self.studio_bar.setVisible(False)
+        mid.addWidget(self.studio_bar)
         self.hint = QLabel()
         self.hint.setObjectName("hint")
         self.hint.setWordWrap(True)
         mid.addWidget(self.hint)
+        canvas_row = QHBoxLayout()
         self.canvas = Canvas()
-        mid.addWidget(self.canvas, 1)
+        canvas_row.addWidget(self.canvas, 1)
+        self.blueprint = QLabel()
+        self.blueprint.setAlignment(Qt.AlignCenter)
+        self.blueprint.setMinimumWidth(200)
+        self.blueprint.setStyleSheet("background: #0e3460; border-radius: 6px;")
+        self.blueprint.setVisible(False)
+        canvas_row.addWidget(self.blueprint, 1)
+        mid.addLayout(canvas_row, 1)
         view_row = QHBoxLayout()
         self.view_art = QPushButton("Show artwork")
         self.view_st = QPushButton("Show stitches")
@@ -157,9 +178,11 @@ class Workspace(QWidget):
         scroll.setMinimumWidth(420)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         panel = QWidget()
+        panel.setObjectName("page")
         self.right = QVBoxLayout(panel)
         scroll.setWidget(panel)
         outer.addWidget(scroll)
+        self.right_scroll = scroll
         self._build_design_box()
         self._build_picture_box()
         self._build_shape_box()
@@ -172,6 +195,25 @@ class Workspace(QWidget):
             cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             cb.setMinimumContentsLength(12)
         self.set_tool("select")
+
+    # ---- studio centre: design, blueprint or both
+    def set_center(self, which):
+        self.center_switch.set(which)
+        self.canvas.setVisible(which in ("design", "split"))
+        self.blueprint.setVisible(which in ("blueprint", "split"))
+        self.refresh_blueprint()
+
+    def refresh_blueprint(self):
+        if not self.blueprint.isVisible():
+            return
+        from .studio import to_pixmap
+        d = self.win.design
+        hw, hh = d.hoop_size()
+        k = max(2.0, min(6.0, 900.0 / max(hw, hh)))
+        img = render.blueprint_image(d, k, set(self.canvas.selected_ids()))
+        pm = to_pixmap(img)
+        self.blueprint.setPixmap(pm.scaled(max(50, self.blueprint.width() - 8), max(50, self.blueprint.height() - 8),
+                                           Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
     # ---- panels
     def _build_design_box(self):
@@ -330,19 +372,13 @@ class Workspace(QWidget):
         self.relief_kind.activated.connect(lambda i: self.win.set_relief(kind=self.relief_kind.itemData(i)))
         f.addWidget(self.relief_kind)
         self.relief_spins = {}
+        from .studio import SliderSpin
         for key, label, lo, hi in (("depth", "Design height", 0.3, 10), ("bevel", "Edge slope", 0.1, 5),
                                    ("base", "Block thickness", 1, 20), ("texture", "Texture depth", 0, 2)):
-            row = QHBoxLayout()
-            row.addWidget(QLabel(label))
-            sp = QDoubleSpinBox()
-            sp.setRange(lo, hi)
-            sp.setSingleStep(0.1)
-            sp.setDecimals(1)
-            sp.setSuffix(" mm")
-            sp.setKeyboardTracking(False)
-            sp.valueChanged.connect(lambda v, k=key: self.win.set_relief(**{k: round(v, 2)}))
-            row.addWidget(sp)
-            f.addLayout(row)
+            f.addWidget(QLabel(label))
+            sp = SliderSpin(lo, hi, relief.DEFAULTS[key], " mm", 1)
+            sp.committed.connect(lambda v, k=key: self.win.set_relief(**{k: round(v, 2)}))
+            f.addWidget(sp)
             self.relief_spins[key] = sp
         row = QHBoxLayout()
         row.addWidget(QLabel("Detail"))
@@ -439,13 +475,19 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.work)
         self.stack.addWidget(self.project_page)
         self.setCentralWidget(self.stack)
+        from .studio import Studio
+        self.studio = Studio(self)
         self._menus()
+        self.stack.currentChanged.connect(lambda i: self.studio.update_visibility())
         c = self.work.canvas
         c.shapeDrawn.connect(self.add_drawn)
         c.moved.connect(self.moved)
         c.selectionChanged.connect(self.selection_changed)
         c.underlayMoved.connect(self.underlay_moved)
         self.resize(1360, 860)
+        if QSettings().value("studio", False) in (True, "true"):
+            self.studio_act.setChecked(True)
+            self.studio.set_on(True)
 
     # ------------------------------------------------------------ menus
     def _menus(self):
@@ -473,6 +515,20 @@ class MainWindow(QMainWindow):
         tb.addAction(r)
         tb.addSeparator()
         act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
+        tb.addSeparator()
+        from PySide6.QtGui import QActionGroup
+        grp = QActionGroup(self)
+        grp.setExclusive(True)
+        self.simple_act = QAction("Simple view", self, checkable=True)
+        self.studio_act = QAction("Studio view", self, checkable=True)
+        self.simple_act.setToolTip("Big buttons, one panel: the easiest way to work")
+        self.studio_act.setToolTip("Docked panels: parts, layers, properties, assistant, try it on, blueprint")
+        for a in (self.simple_act, self.studio_act):
+            grp.addAction(a)
+            tb.addAction(a)
+        self.simple_act.setChecked(True)
+        self.simple_act.triggered.connect(lambda: self.studio.set_on(False))
+        self.studio_act.triggered.connect(lambda: self.studio.set_on(True))
         d = QAction(self)
         d.setShortcut(QKeySequence.Delete)
         d.triggered.connect(self.delete_selected)
@@ -620,9 +676,7 @@ class MainWindow(QMainWindow):
             rs = relief.settings(d)
             w.relief_kind.setCurrentIndex(max(0, w.relief_kind.findData(rs["kind"])))
             for k, sp in w.relief_spins.items():
-                sp.blockSignals(True)
-                sp.setValue(float(rs[k]))
-                sp.blockSignals(False)
+                sp.set(float(rs[k]))
             w.relief_export.setEnabled(bool(d.shapes))
         w.fabric.setCurrentIndex(max(0, w.fabric.findData(d.fabric)))
         w.fabric.setVisible(emb)
@@ -680,9 +734,12 @@ class MainWindow(QMainWindow):
         self.selection_changed(w.canvas.selected_ids())
         title = "%s%s - Hearthmark" % ("*" if self.dirty else "", d.name)
         self.setWindowTitle(title)
+        self.studio.refresh()
 
     def selection_changed(self, ids):
         w = self.work
+        if hasattr(self, "studio"):
+            self.studio.selection(ids)
         sel = [s for s in self.design.shapes if s.id in set(ids)]
         for wid in (w.color_btn, w.stitch_kind, w.angle):
             wid.setEnabled(bool(sel))
@@ -976,6 +1033,58 @@ class MainWindow(QMainWindow):
             self.change("Material", fn)
         finally:
             QApplication.restoreOverrideCursor()
+
+    # ------------------------------------------------------------ assistant steps that use the window
+    def run_assistant_action(self, step):
+        a = step.action
+        if a == "stitches":
+            if self.mode != "embroider":
+                return "Stitches are for embroidery designs."
+            self.make_stitches()
+            return "%s stitches." % "{:,}".format(self.plan.stitch_count()) if self.plan else ""
+        if a == "export":
+            if self.mode == "embroider":
+                self.export_machine()
+            elif self.mode == "leather":
+                self.export_relief()
+            else:
+                self.export_picture()
+            return ""
+        if a == "build":
+            if not self.project:
+                return "Open a project first (My projects), then ask again."
+            if self.dirty and self.path:
+                self.save()
+            run, items = project.build(self.project)
+            return "Made %d files in %s." % (sum(len(i.files) for i in items), os.path.basename(run))
+        if a == "preview":
+            if self.mode == "leather":
+                self.relief_preview()
+            else:
+                self.studio.docks["tryon"].show()
+                self.studio.docks["tryon"].raise_()
+            return ""
+        if a == "stamp":
+            r = dict(relief.DEFAULTS, kind=step.args["kind"])
+            if step.args.get("depth"):
+                r["depth"] = step.args["depth"]
+            if self.mode == "leather":
+                self.change("Stamp settings", lambda d: setattr(d, "relief", dict(relief.settings(d), **{
+                    k: v for k, v in r.items() if k in ("kind",) or (k == "depth" and step.args.get("depth"))})))
+                return "Changed the stamp settings."
+            if not self.maybe_save():
+                return "Kept the current design."
+            src = self.design
+            d = Design(name=src.name + " stamp", hoop=hoops.DEFAULT_PLATE, kind="leather", relief=r,
+                       shapes=[s.copy() for s in src.shapes], textures=dict(src.textures))
+            proj = self.project
+            self.new_design(d, "leather")
+            self.project = proj
+            if proj:
+                self.path = os.path.join(proj, "Designs", d.name + ".hmk")
+            self.change("Fit to plate", lambda dd: dd.fit_to_hoop(0.85))
+            return "Made a new stamp design from it (the original is unchanged)."
+        return ""
 
     # ------------------------------------------------------------ leather stamps and plates
     def set_relief(self, **kw):

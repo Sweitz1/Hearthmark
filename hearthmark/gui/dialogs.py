@@ -444,6 +444,14 @@ tie-backs: its designs, its pictures and everything made from them. <b>Make ever
 makes every design for its craft in one press (stitch files and thread sheets, stamps as STL
 and 3MF, drawings as SVG and PNG) into a dated folder under <i>Outputs</i>, with a report.
 The <b>Problems</b> list shows what to look at in every design; double-click one to open it.</p>
+<h3>Simple view and Studio view</h3>
+<p>The two buttons at the right of the toolbar switch views. <b>Simple view</b> has big buttons
+and one panel. <b>Studio view</b> has a dark theme and panels you can move, close and bring back
+from the bar on the left: <b>Parts</b> (ready-made shapes and tools), <b>Layers</b>,
+<b>Properties</b> (position and size in mm, turn and scale sliders, align to the hoop),
+<b>Assistant</b> (type what you want, read the steps, press Do it) and <b>Try it on</b>
+(the design on velvet or linen, on leather, or on the 3D printer bed, with a light slider).
+<b>Design / Blueprint / Split</b> above the canvas shows a measured blueprint.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

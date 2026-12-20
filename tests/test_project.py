@@ -37,3 +37,22 @@ def test_project_build(tmp_path, monkeypatch):
     a = project.add_file(p, str(pic))
     b = project.add_file(p, str(pic))
     assert a != b and os.path.exists(a) and os.path.exists(b)
+
+
+def test_assistant_plans_and_applies():
+    from hearthmark import assistant
+    steps = assistant.plan('add a star 30 mm, then fill it with burgundy velvet and add text "AM" 20 mm high')
+    assert [s.action for s in steps] == ["part", "material", "text"]
+    assert abs(assistant.plan("make it 3 in")[0].args["mm"] - 76.2) < 0.01
+    assert assistant.plan("make an emboss plate 2 mm deep")[0].args == {"kind": "plate", "depth": 2.0}
+    assert assistant.plan("fly to the moon")[0].action == ""
+    d = Design(name="t", hoop="5x7")
+    msg, ids = assistant.apply(d, steps[0])
+    assert len(d.shapes) == 1 and ids == [d.shapes[0].id]
+    assistant.apply(d, steps[1], ids)
+    assert d.shapes[0].material["name"] == "Burgundy velvet" and d.has_tile(d.shapes[0])
+    assistant.apply(d, steps[2])
+    assert d.shapes[1].color != d.shapes[0].color
+    assistant.apply(d, assistant.plan("make it 50 mm")[0])
+    b = d.bounds()
+    assert abs(max(b[2] - b[0], b[3] - b[1]) - 50) < 0.5

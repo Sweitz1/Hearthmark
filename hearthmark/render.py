@@ -51,11 +51,11 @@ def stitches_image(plan, hoop_key, px_per_mm=4.0, background=(250, 248, 243), fa
     return img.resize((W // s, H // s), Image.LANCZOS)
 
 
-def design_image(design, px_per_mm=4.0):
+def design_image(design, px_per_mm=4.0, background=(255, 255, 255)):
     """Flat picture of the artwork (before stitches)."""
     hw, hh = hoops.size(design.hoop)
     W, H = int(hw * px_per_mm), int(hh * px_per_mm)
-    img = Image.new("RGB", (W, H), (255, 255, 255))
+    img = Image.new("RGB", (W, H), background)
     d = ImageDraw.Draw(img)
     k = px_per_mm
     for sh in design.shapes:
@@ -79,7 +79,7 @@ def design_image(design, px_per_mm=4.0):
         for p in polys:
             d.polygon([(x * k, y * k) for x, y in p.exterior.coords], fill=colors.hex_to_rgb(sh.color))
             for hole in p.interiors:
-                d.polygon([(x * k, y * k) for x, y in hole.coords], fill=(255, 255, 255))
+                d.polygon([(x * k, y * k) for x, y in hole.coords], fill=background)
         lines = [g] if g.geom_type == "LineString" else [p for p in getattr(g, "geoms", []) if p.geom_type == "LineString"]
         for ln in lines:
             d.line([(x * k, y * k) for x, y in ln.coords], fill=colors.hex_to_rgb(sh.color),
@@ -99,3 +99,75 @@ def png_bytes(img):
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return buf.getvalue()
+
+
+def cutout(draw):
+    """RGBA picture from a function that draws on a given background colour: drawn twice, on black
+    and on white, so soft edges keep their true transparency."""
+    import numpy as np
+    a = np.asarray(draw((0, 0, 0)), np.float32)
+    b = np.asarray(draw((255, 255, 255)), np.float32)
+    alpha = np.clip(255 - (b - a).mean(axis=2), 0, 255)
+    safe = np.where(alpha > 0, alpha, 1)[..., None]
+    rgb = np.clip(a * 255 / safe, 0, 255)
+    out = np.dstack([rgb, alpha]).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def _font(size):
+    from PIL import ImageFont
+    for name in ("DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def blueprint_image(design, px_per_mm=4.0, selected=()):
+    """The design as a technical drawing: outlines on blueprint blue, a 10 mm grid and the sizes."""
+    hw, hh = hoops.size(design.hoop)
+    k = px_per_mm
+    pad = int(14 * k)
+    W, H = int(hw * k) + 2 * pad, int(hh * k) + 2 * pad
+    img = Image.new("RGB", (W, H), (14, 52, 96))
+    d = ImageDraw.Draw(img)
+    for i in range(0, int(hw) + 1, 10):
+        d.line([(pad + i * k, pad), (pad + i * k, pad + hh * k)], fill=(32, 78, 128) if i % 50 else (52, 104, 158))
+    for j in range(0, int(hh) + 1, 10):
+        d.line([(pad, pad + j * k), (pad + hw * k, pad + j * k)], fill=(32, 78, 128) if j % 50 else (52, 104, 158))
+    d.rectangle([pad, pad, pad + hw * k, pad + hh * k], outline=(140, 190, 235), width=2)
+    line_w = max(1, int(k / 2))
+
+    def P(x, y):
+        return (pad + x * k, pad + y * k)
+    for sh in design.shapes:
+        col = (255, 214, 102) if sh.id in selected else (190, 235, 255)
+        g = sh.geometry
+        rings = []
+        if sh.is_area:
+            for p in ([g] if g.geom_type == "Polygon" else list(g.geoms)):
+                rings += [list(p.exterior.coords)] + [list(r.coords) for r in p.interiors]
+        else:
+            rings = [list(l.coords) for l in ([g] if g.geom_type == "LineString" else list(getattr(g, "geoms", [])))]
+        for r in rings:
+            if len(r) > 1:
+                d.line([P(*c) for c in r], fill=col, width=line_w)
+    f = _font(max(10, int(3.2 * k)))
+    b = design.bounds()
+    if b:
+        x0, y0, x1, y1 = b
+        dim = (255, 214, 102)
+        y = pad + y1 * k + 5 * k
+        d.line([P(x0, y1 + 5), P(x1, y1 + 5)], fill=dim, width=1)
+        for x in (x0, x1):
+            d.line([P(x, y1 + 3), P(x, y1 + 7)], fill=dim, width=1)
+        d.text(((pad + (x0 + x1) / 2 * k), y + 2), "%.1f mm" % (x1 - x0), fill=dim, font=f, anchor="mt")
+        x = pad + x1 * k + 5 * k
+        d.line([P(x1 + 5, y0), P(x1 + 5, y1)], fill=dim, width=1)
+        for yy in (y0, y1):
+            d.line([P(x1 + 3, yy), P(x1 + 7, yy)], fill=dim, width=1)
+        d.text((x + 4, pad + (y0 + y1) / 2 * k), "%.1f mm" % (y1 - y0), fill=dim, font=f, anchor="lm")
+    d.text((pad, pad - 4 * k), "%s  ·  %s  ·  %d x %d mm" % (design.name, hoops.get(design.hoop)[1].split(",")[0],
+                                                                    hw, hh), fill=(190, 235, 255), font=f, anchor="lb")
+    return img

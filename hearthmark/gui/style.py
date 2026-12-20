@@ -21,4 +21,7 @@ QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
 QListWidget { background: #fffdf9; border: 1px solid #ddd6cb; border-radius: 8px; font-size: 12pt; }
 QListWidget::item { padding: 8px; }
 QListWidget::item:selected { background: #f1e2c6; color: #2b2520; }
+QSlider::groove:horizontal { height: 6px; background: #e4ddd1; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #8c6d2c; border-radius: 3px; }
+QSlider::handle:horizontal { background: #6d1a2a; width: 18px; height: 18px; margin: -7px 0; border-radius: 9px; }
 """

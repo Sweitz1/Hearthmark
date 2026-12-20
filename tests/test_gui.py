@@ -95,3 +95,31 @@ def test_project_page_make_everything(tmp_path, monkeypatch):
     assert any(f.endswith(".stl") for f in os.listdir(w.project_page.last_run))
     w.dirty = False
     w.close()
+
+
+def test_studio_view(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from hearthmark.gui.app import MainWindow
+    from hearthmark.gui.style import STYLE
+    from hearthmark.model import Design
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.show()
+    w.new_design(Design(name="Draw", hoop="8x8", kind="draw"), "draw")
+    w.studio.set_on(True)
+    assert w.studio.docks["parts"].isVisible() and not w.work.left_panel.isVisible()
+    a = w.studio.assistant
+    a.entry.setText("add a heart 50 mm and centre it")
+    a.make_plan()
+    a.run()
+    assert len(w.design.shapes) == 1
+    assert w.studio.layers.tree.topLevelItemCount() == 1
+    w.work.set_center("split")
+    assert w.work.blueprint.pixmap() is not None
+    for where in ("fabric", "leather", "bed"):
+        assert w.studio.tryon.render(where).size[0] > 100
+    w.studio.set_on(False)
+    app.setStyleSheet(STYLE)
+    assert w.work.left_panel.isVisible() and not w.studio.docks["parts"].isVisible()
+    w.dirty = False
+    w.close()

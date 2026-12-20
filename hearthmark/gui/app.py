@@ -10,12 +10,13 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 from shapely import affinity
 
-from .. import __version__, checks, colors, export, fabrics, hoops, importers, relief, render, stitches
+from .. import __version__, checks, colors, export, fabrics, hoops, importers, project, relief, render, stitches
 from ..model import Design, Shape, encode_underlay
 from . import dialogs
 from .canvas import Canvas
 from .materials_dialog import MaterialDialog
 from .patterns_dialog import PatternDialog
+from .project_page import ProjectPage
 from .style import STYLE
 
 CARDS = [
@@ -24,7 +25,8 @@ CARDS = [
     ("print", "Print a tool or prototype", "Coming in a later version", False),
     ("casting", "Make a casting pattern", "Coming in a later version", False),
     ("draw", "Just draw", "Shapes, text and pictures; save as SVG or PNG", True),
-    ("open", "Open a design", "A Hearthmark design, a drawing, a picture or a stitch file", True),
+    ("open", "Open a design", "A design, drawing, picture or stitch file", True),
+    ("projects", "My projects", "One folder per job; make everything at once", True),
 ]
 
 STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only")]
@@ -428,11 +430,14 @@ class MainWindow(QMainWindow):
         self.undo.setUndoLimit(0)      # unlimited
         self.images = {}               # picture key -> encoded picture, so undo can bring pictures back
         self.textures = {}             # material key -> tile, so undo can bring materials back
+        self.project = None            # folder of the project being worked on, if any
         self.stack = QStackedWidget()
         self.start_page = StartPage(self)
         self.work = Workspace(self)
+        self.project_page = ProjectPage(self)
         self.stack.addWidget(self.start_page)
         self.stack.addWidget(self.work)
+        self.stack.addWidget(self.project_page)
         self.setCentralWidget(self.stack)
         self._menus()
         c = self.work.canvas
@@ -454,6 +459,8 @@ class MainWindow(QMainWindow):
             tb.addAction(a)
             return a
         act("Home", self.go_home)
+        self.project_act = act("Project", self.go_project)
+        self.project_act.setToolTip("The project explorer: designs, Make everything, Problems")
         act("Open", self.open_dialog, QKeySequence.Open)
         act("Save", self.save, QKeySequence.Save)
         act("Save as", self.save_as, QKeySequence.SaveAs)
@@ -476,7 +483,39 @@ class MainWindow(QMainWindow):
         if self.maybe_save():
             self.stack.setCurrentWidget(self.start_page)
 
+    def go_project(self):
+        if self.stack.currentWidget() is self.work and not self.maybe_save():
+            return
+        self.project_page.reload(self.project)
+        self.stack.setCurrentWidget(self.project_page)
+
+    def new_in_project(self, kind, picture=None):
+        """Start a new design inside the current project, saved there straight away."""
+        proj = self.project
+        if not proj:
+            return
+        if not self.maybe_save():
+            return
+        self.dirty = False
+        self.start(kind)
+        if self.stack.currentWidget() is not self.work:
+            return                      # the person cancelled the start dialog
+        self.project = proj
+        names = {os.path.basename(f).lower() for f in project.designs(proj)}
+        base = {"embroider": "Embroidery", "leather": "Stamp", "draw": "Drawing"}[kind]
+        n = 1
+        while ("%s %d.hmk" % (base, n)).lower() in names:
+            n += 1
+        self.design.name = "%s %d" % (base, n)
+        self.path = os.path.join(proj, "Designs", self.design.name + ".hmk")
+        self.save()
+        if picture:
+            self.add_picture_path(picture)
+
     def start(self, key):
+        if key == "projects":
+            self.go_project()
+            return
         if key == "open":
             self.open_dialog()
             return
@@ -598,8 +637,11 @@ class MainWindow(QMainWindow):
             w.size_label.setText("")
         w.longest.setEnabled(bool(b))
         w.longest.blockSignals(False)
-        for box in (w.needle_box, w.check_box, w.make_btn, w.play_btn, w.export_btn):
+        for box in (w.needle_box, w.make_btn, w.play_btn, w.export_btn):
             box.setVisible(emb)
+        w.check_box.setVisible(emb or self.mode == "leather")
+        if self.mode == "leather":
+            w.show_checks(checks.check_relief(d))
         w.draw_export.setVisible(not emb)
         w.stitch_picture.setVisible(emb)
         u = d.underlay
@@ -1196,6 +1238,7 @@ class MainWindow(QMainWindow):
         try:
             if ext == ".hmk":
                 d = Design.load(path)
+                self.project = project.project_of(path) or self.project
                 self.new_design(d, d.kind if d.kind in ("embroider", "draw", "leather") else "embroider", path)
             elif ext in importers.STITCH_TYPES:
                 blocks = importers.load_stitch_file(path)
@@ -1264,7 +1307,8 @@ class MainWindow(QMainWindow):
         return True
 
     def save_as(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save design", os.path.join(home_folder("Designs"), self.design.name + ".hmk"),
+        folder = os.path.join(self.project, "Designs") if self.project else home_folder("Designs")
+        path, _ = QFileDialog.getSaveFileName(self, "Save design", os.path.join(folder, self.design.name + ".hmk"),
                                               "Hearthmark design (*.hmk)")
         if not path:
             return False

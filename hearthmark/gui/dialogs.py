@@ -438,6 +438,12 @@ leather, an <b>emboss plate</b> makes it rise, and a <b>relief</b> is not mirror
 prototypes, casting patterns). <b>See it in light and shadow</b> shows the printed tool and
 the leather after pressing. <b>Export for 3D printing</b> saves STL, 3MF or OBJ.
 Shapes filled with a seed pattern or material get that texture on top.</p>
+<h3>Projects</h3>
+<p><b>My projects</b> keeps one job together, for example a set of drapes with matching
+tie-backs: its designs, its pictures and everything made from them. <b>Make everything</b>
+makes every design for its craft in one press (stitch files and thread sheets, stamps as STL
+and 3MF, drawings as SVG and PNG) into a dated folder under <i>Outputs</i>, with a report.
+The <b>Problems</b> list shows what to look at in every design; double-click one to open it.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

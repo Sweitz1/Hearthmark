@@ -73,3 +73,25 @@ def test_materials_dialog_fill(tmp_path, monkeypatch):
     assert w.design.has_tile(w.design.shapes[0])
     w.dirty = False
     w.close()
+
+
+def test_project_page_make_everything(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from hearthmark import project
+    from hearthmark.gui.app import MainWindow
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setattr(QtWidgets.QMessageBox, "information", staticmethod(lambda *a, **k: 0))
+    p = project.create("Belt line")
+    w = MainWindow()
+    w.start("projects")
+    assert w.project == p
+    w.new_in_project("leather")
+    w._add_svg(os.path.join(SAMPLES, "star-patch.svg"))
+    w.change("fit", lambda d: d.fit_to_hoop(0.8))
+    assert w.save()
+    w.go_project()
+    assert w.project_page.designs.count() == 1
+    w.project_page.build()
+    assert any(f.endswith(".stl") for f in os.listdir(w.project_page.last_run))
+    w.dirty = False
+    w.close()

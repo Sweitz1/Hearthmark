@@ -104,6 +104,34 @@ def apply_fix(design, fix):
     return ""
 
 
+def check_relief(design):
+    """Problems for a leather stamp, emboss plate or relief."""
+    from . import relief
+    if not design.shapes:
+        return [Problem("info", "The design is empty. Add a picture, a drawing or some text.")]
+    out = []
+    r = relief.settings(design)
+    hw, hh = hoops.size(design.hoop)
+    b = design.bounds()
+    if b and (b[0] < -0.01 or b[1] < -0.01 or b[2] > hw + 0.01 or b[3] > hh + 0.01):
+        out.append(Problem("stop", "Part of the design is outside the plate.", "fit-hoop", "Fit to plate"))
+    thin = [s for s in design.shapes if not s.is_area and 0 < (s.line_width or 1.0) < 0.8]
+    narrow = [s for s in design.shapes if s.is_area and s.geometry.buffer(-0.4).is_empty]
+    if thin or narrow:
+        out.append(Problem("warn", "%d pieces are thinner than 0.8 mm. They may not print cleanly or may "
+                           "tear the leather." % (len(thin) + len(narrow))))
+    if r["depth"] > 3.0:
+        out.append(Problem("warn", "The design is %.1f mm high. Most leather takes 1 to 2.5 mm; deeper "
+                           "stamps can cut through thin leather." % r["depth"]))
+    if r["bevel"] * 2 > r["depth"] * 3:
+        out.append(Problem("info", "The edge slope is wide for this height, so edges will look soft."))
+    if r["kind"] in ("stamp", "plate"):
+        out.append(Problem("info", "Stamps and plates are mirrored so the leather reads the right way."))
+    out.append(Problem("info", "Print with 0.1 to 0.12 mm layers and 100% infill so the stamp does not "
+                       "squash. Test on a scrap of the same leather first."))
+    return out
+
+
 def areas_for(design, shape, max_colors=None):
     """Stitch areas (one per thread color) for a shape filled with a seed pattern or a material."""
     from . import patterns

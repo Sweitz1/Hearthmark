@@ -72,3 +72,36 @@ def test_material_render_svg_and_stitch_areas():
     assert "materials" in msg
     assert d.shapes and all(not s.material for s in d.shapes)
     assert 1 <= len(d.colors_used()) <= 8
+
+
+def test_relief_stamp_mesh_and_files(tmp_path):
+    import struct
+    from hearthmark import relief
+    d = Design(name="stamp", hoop="plate-100", kind="leather", relief=dict(relief.DEFAULTS))
+    d.shapes = [Shape(geometry=Point(50, 50).buffer(20)),
+                Shape(geometry=Point(50, 50).buffer(8))]
+    h, origin, k = relief.height_map(d, 8)
+    assert abs(float(h.max()) - 1.5) < 0.05
+    # the inner circle is cut out by a groove where it meets the outer one
+    row = h[h.shape[0] // 2]
+    assert row.min() < 0.2 and row.max() > 1.4
+    top = relief.finished(h, relief.settings(d))
+    assert np.allclose(top, h[:, ::-1])
+    verts, tris = relief.mesh(top, k, 3.0, 0.5)
+    # watertight: every edge is shared by exactly two triangles, in opposite directions
+    t = relief._orient(verts, tris)
+    edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+    fwd = {tuple(e) for e in edges.tolist()}
+    assert len(fwd) == len(edges)
+    assert all((b, a) in fwd for a, b in fwd)
+    for ext in ("stl", "3mf", "obj", "png"):
+        msg = relief.export(d, str(tmp_path / ("s." + ext)), step_mm=0.5)
+        assert "mm" in msg
+    data = (tmp_path / "s.stl").read_bytes()
+    n = struct.unpack("<I", data[80:84])[0]
+    assert len(data) == 84 + 50 * n
+    plate = relief.finished(h, dict(relief.settings(d), kind="plate"))
+    assert plate.max() <= 1.51 and plate[plate.shape[0] // 2].min() < 0.2
+    d.save(tmp_path / "s.hmk")
+    d2 = Design.load(tmp_path / "s.hmk")
+    assert d2.kind == "leather" and d2.relief["depth"] == 1.5 and d2.hoop == "plate-100"

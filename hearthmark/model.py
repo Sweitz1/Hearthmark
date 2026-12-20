@@ -82,6 +82,8 @@ class Design:
     # design.json; the picture itself is stored once in the file as underlay.png/.jpg.
     underlay: dict = None                # {"key", "x", "y", "width", "opacity", "visible"} in mm
     underlay_image: bytes = None         # encoded picture (PNG or JPEG), never in design.json
+    kind: str = "embroider"              # what it is for: embroider, draw or leather (picks the workspace)
+    relief: dict = None                  # leather/relief settings, see relief.DEFAULTS
     textures: dict = field(default_factory=dict)   # material key -> JPEG tile, stored as textures/<key>.jpg
 
     # ---- geometry helpers -------------------------------------------------
@@ -181,7 +183,7 @@ class Design:
         return {"name": self.name, "hoop": self.hoop, "fabric": self.fabric,
                 "needles": {str(k): v for k, v in self.needles.items()},
                 "density": self.density,
-                "underlay": self.underlay,
+                "underlay": self.underlay, "kind": self.kind, "relief": self.relief,
                 "shapes": [s.to_json() for s in self.shapes]}
 
     @classmethod
@@ -190,7 +192,7 @@ class Design:
                    fabric=d.get("fabric", fabrics.DEFAULT_FABRIC),
                    needles={int(k): v for k, v in d.get("needles", {}).items()},
                    density=float(d.get("density", 1.0)),
-                   underlay=d.get("underlay"),
+                   underlay=d.get("underlay"), kind=d.get("kind", "embroider"), relief=d.get("relief"),
                    shapes=[Shape.from_json(s) for s in d.get("shapes", [])])
 
     def save(self, path, preview_png=None):

@@ -63,6 +63,20 @@ def cmd_check(a):
     return 1 if any(p.level == "stop" for p in problems) else 0
 
 
+def cmd_relief(a):
+    from . import relief
+    d = _design_from(a.input, None, None, a.size)
+    r = dict(relief.settings(d))
+    for k in ("kind", "depth", "bevel", "base", "texture"):
+        v = getattr(a, k)
+        if v is not None:
+            r[k] = v
+    d.relief = r
+    out = a.output or os.path.splitext(a.input)[0] + ".stl"
+    print("Wrote %s: %s" % (out, relief.export(d, out, step_mm=a.step)))
+    return 0
+
+
 def cmd_samples(a):
     dest = os.path.expanduser(a.folder)
     os.makedirs(dest, exist_ok=True)
@@ -132,6 +146,17 @@ def main(argv=None):
     c.add_argument("--hoop", choices=[h[0] for h in hoops.HOOPS])
     c.add_argument("--fabric", choices=sorted(fabrics.FABRICS))
     c.set_defaults(func=cmd_check)
+    r = sub.add_parser("relief", help="Make a leather stamp, emboss plate or relief for 3D printing")
+    r.add_argument("input")
+    r.add_argument("-o", "--output", help="output file: .stl .3mf .obj, or .png for a 16-bit height map")
+    r.add_argument("--kind", choices=["stamp", "plate", "relief"])
+    r.add_argument("--size", type=float, help="longest side in millimetres")
+    r.add_argument("--depth", type=float, help="design height, mm (default 1.5)")
+    r.add_argument("--bevel", type=float, help="edge slope width, mm (default 0.5)")
+    r.add_argument("--base", type=float, help="block thickness, mm (default 3)")
+    r.add_argument("--texture", type=float, help="pattern or material texture depth, mm (default 0.3)")
+    r.add_argument("--step", type=float, default=0.25, help="mesh detail, mm (default 0.25)")
+    r.set_defaults(func=cmd_relief)
     sm = sub.add_parser("samples", help="Copy the sample designs to a folder")
     sm.add_argument("folder", nargs="?", default="~/Hearthmark/Samples")
     sm.set_defaults(func=cmd_samples)

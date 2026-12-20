@@ -4,7 +4,16 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.3 adds pictures, patterns and materials:
+Version 0.4 adds **leather stamps and emboss plates**. Pick *Emboss or tool leather* on the start
+screen, draw or bring in a design, and Hearthmark turns it into a 3D tool: a mirrored **stamp** that
+presses the design into leather, a mirrored **emboss plate** that makes it rise, or an unmirrored
+**relief** for tiles, prototypes and casting patterns. Edges get a smooth slope, every shape
+boundary becomes a clean carved line, and seed patterns and materials become surface texture. A
+light-and-shadow preview shows the printed tool next to the pressed leather. Export STL (any 3D
+printer), 3MF (PrusaSlicer, Cura, Bambu Studio) or OBJ (Blender), or a 16-bit height map for CNC
+and other software. From the command line: `hearthmark relief design.svg --kind stamp -o stamp.stl`.
+
+Version 0.3 added pictures, patterns and materials:
 
 - **Pictures up to 8K.** Bring in photos and scans up to 7680 px. Place one under the design as a
   see-through **picture to trace over**, move and resize it, and **extract a design** from it at any

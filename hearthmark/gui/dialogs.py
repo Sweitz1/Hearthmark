@@ -361,6 +361,39 @@ class PictureDialog(QDialog):
         super().accept()
 
 
+class ReliefPreview(QDialog):
+    """The tool as it will be printed, and the leather after pressing, side by side."""
+
+    def __init__(self, parent, tool_img, leather_img, kind):
+        super().__init__(parent)
+        self.setWindowTitle("Light and shadow preview")
+        from .materials_dialog import to_pixmap
+        lay = QVBoxLayout(self)
+        row = QHBoxLayout()
+        for title, img in (("The %s, as it will be printed" % ("stamp" if kind == "stamp" else
+                                                               "plate" if kind == "plate" else "relief"), tool_img),
+                           ("The leather after pressing" if kind != "relief" else "Seen the right way round",
+                            leather_img)):
+            col = QVBoxLayout()
+            t = QLabel(title)
+            t.setObjectName("title")
+            col.addWidget(t)
+            pic = QLabel()
+            pm = to_pixmap(img)
+            pic.setPixmap(pm.scaled(480, 480, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            col.addWidget(pic)
+            row.addLayout(col)
+        lay.addLayout(row)
+        note = QLabel("Stamps and plates are mirrored, so the leather reads the right way. "
+                      "Always test on a scrap of the same leather, cased (damp) as you will use it.")
+        note.setWordWrap(True)
+        note.setObjectName("subtitle")
+        lay.addWidget(note)
+        b = QPushButton("Close")
+        b.clicked.connect(self.accept)
+        lay.addWidget(b)
+
+
 def choose_picture_size(parent):
     """Ask how big a saved picture should be. Returns pixels across the longest side, or None."""
     from PySide6.QtWidgets import QInputDialog
@@ -398,6 +431,13 @@ With an internet connection you can also browse two free libraries, ambientCG an
 (CC0, free for any use), and download materials up to 8K into <i>My materials</i>.
 Select a shape first, then fill it with the material (in a drawing) or turn it into stitch
 areas (in embroidery). A material can also be the picture you trace over.</p>
+<h3>Leather stamps and emboss plates</h3>
+<p>Pick <b>Emboss or tool leather</b> on the start screen. Draw or bring in your design,
+then choose in the <b>Stamp or plate</b> panel: a <b>stamp</b> presses the design into the
+leather, an <b>emboss plate</b> makes it rise, and a <b>relief</b> is not mirrored (tiles,
+prototypes, casting patterns). <b>See it in light and shadow</b> shows the printed tool and
+the leather after pressing. <b>Export for 3D printing</b> saves STL, 3MF or OBJ.
+Shapes filled with a seed pattern or material get that texture on top.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

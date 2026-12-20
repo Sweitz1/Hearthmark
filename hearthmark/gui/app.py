@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 from shapely import affinity
 
-from .. import __version__, checks, colors, export, fabrics, hoops, importers, render, stitches
+from .. import __version__, checks, colors, export, fabrics, hoops, importers, relief, render, stitches
 from ..model import Design, Shape, encode_underlay
 from . import dialogs
 from .canvas import Canvas
@@ -20,7 +20,7 @@ from .style import STYLE
 
 CARDS = [
     ("embroider", "Embroider it", "A stitch file for the 8-needle machine", True),
-    ("leather", "Emboss or tool leather", "Coming in a later version", False),
+    ("leather", "Emboss or tool leather", "Stamps and emboss plates to 3D-print (STL, 3MF)", True),
     ("print", "Print a tool or prototype", "Coming in a later version", False),
     ("casting", "Make a casting pattern", "Coming in a later version", False),
     ("draw", "Just draw", "Shapes, text and pictures; save as SVG or PNG", True),
@@ -163,6 +163,7 @@ class Workspace(QWidget):
         self._build_shape_box()
         self._build_needle_box()
         self._build_check_box()
+        self._build_relief_box()
         self._build_actions()
         self.right.addStretch(1)
         for cb in panel.findChildren(QComboBox):
@@ -189,6 +190,7 @@ class Workspace(QWidget):
         f.addWidget(self.fabric)
         row = QHBoxLayout()
         b = QPushButton("Fit to hoop")
+        self.fit_btn = b
         b.clicked.connect(lambda: self.win.change("Fit to hoop", lambda d: d.fit_to_hoop()))
         row.addWidget(b)
         self.longest = QDoubleSpinBox()
@@ -314,6 +316,51 @@ class Workspace(QWidget):
         self.check_lay = QVBoxLayout(g)
         self.right.addWidget(g)
         self.check_box = g
+
+    def _build_relief_box(self):
+        g = QGroupBox("Stamp or plate")
+        f = QVBoxLayout(g)
+        self.relief_kind = QComboBox()
+        for k, label in relief.KINDS:
+            self.relief_kind.addItem(label, k)
+        self.relief_kind.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.relief_kind.setMinimumContentsLength(12)
+        self.relief_kind.activated.connect(lambda i: self.win.set_relief(kind=self.relief_kind.itemData(i)))
+        f.addWidget(self.relief_kind)
+        self.relief_spins = {}
+        for key, label, lo, hi in (("depth", "Design height", 0.3, 10), ("bevel", "Edge slope", 0.1, 5),
+                                   ("base", "Block thickness", 1, 20), ("texture", "Texture depth", 0, 2)):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(label))
+            sp = QDoubleSpinBox()
+            sp.setRange(lo, hi)
+            sp.setSingleStep(0.1)
+            sp.setDecimals(1)
+            sp.setSuffix(" mm")
+            sp.setKeyboardTracking(False)
+            sp.valueChanged.connect(lambda v, k=key: self.win.set_relief(**{k: round(v, 2)}))
+            row.addWidget(sp)
+            f.addLayout(row)
+            self.relief_spins[key] = sp
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Detail"))
+        self.relief_detail = QComboBox()
+        for k, label, mm in relief.DETAIL:
+            self.relief_detail.addItem(label, mm)
+        row.addWidget(self.relief_detail)
+        f.addLayout(row)
+        b = QPushButton("See it in light and shadow")
+        b.clicked.connect(self.win.relief_preview)
+        f.addWidget(b)
+        self.relief_export = QPushButton("Export for 3D printing (STL, 3MF, OBJ)")
+        self.relief_export.setObjectName("primary")
+        self.relief_export.clicked.connect(self.win.export_relief)
+        f.addWidget(self.relief_export)
+        b = QPushButton("Save the height map (16-bit PNG)")
+        b.clicked.connect(lambda: self.win.export_relief(height_map=True))
+        f.addWidget(b)
+        self.right.addWidget(g)
+        self.relief_box = g
 
     def _build_actions(self):
         self.make_btn = QPushButton("Make stitches")
@@ -441,10 +488,16 @@ class MainWindow(QMainWindow):
                 return
             self.new_design(Design(name="New embroidery", hoop=dlg.hoop(), fabric=dlg.fabric()), "embroider")
         elif key == "draw":
-            self.new_design(Design(name="New drawing", hoop="8x8"), "draw")
+            self.new_design(Design(name="New drawing", hoop="8x8", kind="draw"), "draw")
+        elif key == "leather":
+            self.new_design(Design(name="New stamp", hoop=hoops.DEFAULT_PLATE, kind="leather",
+                                   relief=dict(relief.DEFAULTS)), "leather")
 
     def new_design(self, design, mode, path=None):
         self.design = design
+        design.kind = mode
+        if mode == "leather" and not design.relief:
+            design.relief = dict(relief.DEFAULTS)
         if design.underlay and design.underlay_image:
             self.images[design.underlay["key"]] = design.underlay_image
         self.textures.update(design.textures)
@@ -515,7 +568,23 @@ class MainWindow(QMainWindow):
         w.canvas.show_stitches = w.view_st.isChecked() and self.plan is not None
         w.canvas.set_design(d, self.plan)
         w.name.setText(d.name)
+        areas = hoops.PLATES if self.mode == "leather" else hoops.HOOPS
+        if w.hoop.count() != len(areas) or w.hoop.itemData(0) != areas[0][0]:
+            w.hoop.clear()
+            for k, label, _, _ in areas:
+                w.hoop.addItem(("Size: " if self.mode == "leather" else "Hoop: ") + label, k)
         w.hoop.setCurrentIndex(max(0, w.hoop.findData(d.hoop)))
+        w.relief_box.setVisible(self.mode == "leather")
+        w.fit_btn.setText("Fit to plate" if self.mode == "leather" else "Fit to hoop")
+        w.color_btn.setText("Thread color" if emb else "Color")
+        if self.mode == "leather":
+            rs = relief.settings(d)
+            w.relief_kind.setCurrentIndex(max(0, w.relief_kind.findData(rs["kind"])))
+            for k, sp in w.relief_spins.items():
+                sp.blockSignals(True)
+                sp.setValue(float(rs[k]))
+                sp.blockSignals(False)
+            w.relief_export.setEnabled(bool(d.shapes))
         w.fabric.setCurrentIndex(max(0, w.fabric.findData(d.fabric)))
         w.fabric.setVisible(emb)
         b = d.bounds()
@@ -866,6 +935,54 @@ class MainWindow(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
 
+    # ------------------------------------------------------------ leather stamps and plates
+    def set_relief(self, **kw):
+        def fn(d):
+            r = dict(relief.settings(d))
+            r.update(kw)
+            d.relief = r
+        self.change("Stamp settings", fn)
+
+    def relief_preview(self):
+        if not self.design.shapes:
+            QMessageBox.information(self, "Nothing to show", "Add a shape, some text or a picture first.")
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            b = self.design.bounds()
+            k = max(2.0, min(10.0, 900.0 / max(b[2] - b[0], b[3] - b[1], 1)))
+            tool, leather = relief.leather_preview(self.design, k)
+        finally:
+            QApplication.restoreOverrideCursor()
+        dialogs.ReliefPreview(self, tool, leather, relief.settings(self.design)["kind"]).exec()
+
+    def export_relief(self, height_map=False):
+        if not self.design.shapes:
+            return
+        if height_map:
+            flt = "Height map, 16-bit (*.png)"
+        else:
+            flt = "STL for any 3D printer (*.stl);;3MF for PrusaSlicer, Cura, Bambu Studio (*.3mf);;OBJ for Blender (*.obj)"
+        path, chosen = QFileDialog.getSaveFileName(self, "Export the stamp or plate",
+                                                   os.path.join(home_folder("Exports"), self.design.name), flt)
+        if not path:
+            return
+        ext = "." + chosen.split("*.")[-1].rstrip(")")
+        if not path.lower().endswith((".stl", ".3mf", ".obj", ".png")):
+            path += ext
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            msg = relief.export(self.design, path, step_mm=self.work.relief_detail.currentData())
+        except Exception as e:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Could not export", str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Saved %s: %s" % (path, msg), 12000)
+        QMessageBox.information(self, "Saved", "Saved %s\n\n%s\n\nOpen it in your 3D printer's slicer. "
+                                "Print the face up, with 0.1 or 0.12 mm layers for fine detail." % (path, msg)
+                                if not height_map else "Saved %s\n\n%s" % (path, msg))
+
     def add_text(self):
         dlg = dialogs.TextDialog(self)
         if not dlg.exec() or not dlg.text.text().strip():
@@ -1079,7 +1196,7 @@ class MainWindow(QMainWindow):
         try:
             if ext == ".hmk":
                 d = Design.load(path)
-                self.new_design(d, "embroider", path)
+                self.new_design(d, d.kind if d.kind in ("embroider", "draw", "leather") else "embroider", path)
             elif ext in importers.STITCH_TYPES:
                 blocks = importers.load_stitch_file(path)
                 d = Design(name=os.path.splitext(os.path.basename(path))[0])

@@ -85,6 +85,9 @@ class ProjectPage(QWidget):
                                   "stamps as STL and 3MF, drawings as SVG and PNG.")
         self.build_btn.clicked.connect(self.build)
         right.addWidget(self.build_btn)
+        self.send_btn = QPushButton("Send the newest outputs to my machines")
+        self.send_btn.clicked.connect(self.send_outputs)
+        right.addWidget(self.send_btn)
         self.progress = QProgressBar()
         self.progress.setVisible(False)
         right.addWidget(self.progress)
@@ -137,7 +140,7 @@ class ProjectPage(QWidget):
         it = self.projects.item(row) if row >= 0 else None
         self.path = it.data(Qt.UserRole) if it else None
         self.win.project = self.path
-        for b in self.design_buttons + [self.build_btn, self.machine]:
+        for b in self.design_buttons + [self.build_btn, self.machine, self.send_btn]:
             b.setEnabled(bool(self.path))
         if not self.path:
             self.title.setText("No projects yet")
@@ -273,6 +276,34 @@ class ProjectPage(QWidget):
             it = QListWidgetItem("%s  (%d files)" % (os.path.basename(run), n))
             it.setData(Qt.UserRole, run)
             self.outputs.addItem(it)
+
+    def send_outputs(self):
+        from .. import devices
+        from .machines_dialog import SendDialog
+        runs = project.output_runs(self.path) if self.path else []
+        if not runs:
+            QMessageBox.information(self, "Send", "Press Make everything first.")
+            return
+        files = [os.path.join(runs[0], f) for f in sorted(os.listdir(runs[0]))]
+        stitch = [f for f in files if f.lower().endswith(export.MACHINE_EXTS)]
+        models = [f for f in files if f.lower().endswith(".stl")]
+        done = []
+        for kind, group, what in (("embroidery", stitch, "%d stitch files"), ("printer", models, "%d models")):
+            if not group:
+                continue
+            dlg = SendDialog(self, kind, what % len(group))
+            dlg.start.setChecked(False)
+            dlg.start.setVisible(False)          # several files: start them on the machine itself
+            if not dlg.exec():
+                continue
+            m = dlg.machine()
+            for f in group:
+                try:
+                    done.append(devices.send(m, f))
+                except Exception as e:  # noqa: BLE001
+                    done.append("%s: not sent (%s)" % (os.path.basename(f), e))
+        if done:
+            QMessageBox.information(self, "Send", "\n".join(done))
 
     def build(self):
         if not self.path:

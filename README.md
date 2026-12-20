@@ -4,7 +4,20 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.6 adds **Studio view**, switched on from the toolbar (Simple view stays the default).
+Version 0.7 adds **Send to my machine**. Set machines up once in *My machines*, then send with one
+button (also from the assistant: "send it to my printer", and from a project's newest outputs).
+
+| Machine | Ways to connect |
+| --- | --- |
+| Embroidery machines (any that read DST, PES, JEF, EXP, VP3, XXX or U01) | USB stick or card; the machine itself over its USB cable when it shows up as a drive; a shared network folder (networked multi-needle machines); FTP |
+| 3D printers | OctoPrint; Klipper through Moonraker (Voron, Creality K1/K2, Sovol, Elegoo Neptune 4, Qidi...); PrusaLink (MK4, MK3.9, XL, MINI, Core One); Duet / RepRapFirmware; Bambu Lab LAN mode (upload of a sliced .gcode.3mf); USB cable to Marlin printers (Creality Ender, Prusa MK3, Anycubic, Artillery...); SD card; or open in your slicer |
+
+Models are sliced first with PrusaSlicer's command line and your own printer profile
+(`sudo apt install prusa-slicer`). A print never starts unless you tick *Start printing* and
+confirm. API keys are stored only in `~/.config/hearthmark/machines.json`, readable only by you.
+These connections were tested against stand-in servers, not real machines yet.
+
+Version 0.6 added **Studio view**, switched on from the toolbar (Simple view stays the default).
 It has a dark theme and docked panels you can move, close and bring back: a **Parts** palette (tools
 and ready-made shapes: circle, ring and square frames, scalloped medallion, star, heart, leaf, wave
 and satin bar), **Layers**, **Properties** (X, Y, width and height in mm, turn and scale sliders,

@@ -452,6 +452,13 @@ from the bar on the left: <b>Parts</b> (ready-made shapes and tools), <b>Layers<
 <b>Assistant</b> (type what you want, read the steps, press Do it) and <b>Try it on</b>
 (the design on velvet or linen, on leather, or on the 3D printer bed, with a light slider).
 <b>Design / Blueprint / Split</b> above the canvas shows a measured blueprint.</p>
+<h3>Sending to your machines</h3>
+<p>Set up your machines once in <b>My machines</b> on the toolbar, then use <b>Send to my
+embroidery machine</b> or <b>Send to my 3D printer</b>. Embroidery machines: a USB stick or card,
+the machine itself when its USB cable makes it show up as a drive, a shared network folder, or FTP.
+3D printers: OctoPrint, Klipper (Moonraker), Prusa (PrusaLink), Duet, Bambu Lab in LAN mode,
+a USB cable (Marlin), the SD card, or your slicer. Models are sliced with PrusaSlicer and your
+printer profile first. A print only starts if you tick <b>Start printing</b> and confirm.</p>
 <h3>Handy keys</h3>
 <p>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes the selected shape, Ctrl+S saves.
 With the Pen or Line tool, click to add points and double-click (or press Enter) to finish.

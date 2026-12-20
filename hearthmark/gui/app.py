@@ -394,6 +394,9 @@ class Workspace(QWidget):
         self.relief_export.setObjectName("primary")
         self.relief_export.clicked.connect(self.win.export_relief)
         f.addWidget(self.relief_export)
+        self.send_printer = QPushButton("Send to my 3D printer")
+        self.send_printer.clicked.connect(self.win.send_to_printer)
+        f.addWidget(self.send_printer)
         b = QPushButton("Save the height map (16-bit PNG)")
         b.clicked.connect(lambda: self.win.export_relief(height_map=True))
         f.addWidget(b)
@@ -414,7 +417,9 @@ class Workspace(QWidget):
         self.draw_export = QPushButton("Save as picture (SVG, or PNG up to 8K)")
         self.draw_export.setObjectName("primary")
         self.draw_export.clicked.connect(self.win.export_picture)
-        for b in (self.make_btn, self.play_btn, self.export_btn, self.stitch_picture, self.draw_export):
+        self.send_machine = QPushButton("Send to my embroidery machine")
+        self.send_machine.clicked.connect(self.win.send_to_embroidery)
+        for b in (self.make_btn, self.play_btn, self.export_btn, self.send_machine, self.stitch_picture, self.draw_export):
             self.right.addWidget(b)
 
     def set_tool(self, key):
@@ -514,6 +519,7 @@ class MainWindow(QMainWindow):
         tb.addAction(u)
         tb.addAction(r)
         tb.addSeparator()
+        act("My machines", self.open_machines)
         act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
         tb.addSeparator()
         from PySide6.QtGui import QActionGroup
@@ -691,7 +697,7 @@ class MainWindow(QMainWindow):
             w.size_label.setText("")
         w.longest.setEnabled(bool(b))
         w.longest.blockSignals(False)
-        for box in (w.needle_box, w.make_btn, w.play_btn, w.export_btn):
+        for box in (w.needle_box, w.make_btn, w.play_btn, w.export_btn, w.send_machine):
             box.setVisible(emb)
         w.check_box.setVisible(emb or self.mode == "leather")
         if self.mode == "leather":
@@ -730,6 +736,7 @@ class MainWindow(QMainWindow):
             w.show_checks(checks.check(d, self.plan) if not self.locked_plan else [])
             w.play_btn.setEnabled(self.plan is not None)
             w.export_btn.setEnabled(bool(d.shapes) or self.locked_plan)
+            w.send_machine.setEnabled(bool(d.shapes) or self.locked_plan)
             w.make_btn.setEnabled(bool(d.shapes))
         self.selection_changed(w.canvas.selected_ids())
         title = "%s%s - Hearthmark" % ("*" if self.dirty else "", d.name)
@@ -1034,6 +1041,95 @@ class MainWindow(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
 
+    # ------------------------------------------------------------ machines
+    def open_machines(self):
+        from .machines_dialog import MachinesDialog
+        MachinesDialog(self).exec()
+
+    def _send(self, kind, path, what):
+        from .. import devices
+        from .machines_dialog import SendDialog
+        while True:
+            dlg = SendDialog(self, kind, what)
+            ok = dlg.exec()
+            if getattr(dlg, "reopen", False):
+                continue
+            if not ok:
+                return None
+            break
+        m = dlg.machine()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            msg = devices.send(m, path, start=dlg.start.isChecked())
+        except Exception as e:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Could not send", "It did not reach %s.\n\n%s" % (m.name, e))
+            return None
+        QApplication.restoreOverrideCursor()
+        if devices.LAST_JOB is not None and not devices.LAST_JOB.done:
+            self._watch_job(devices.LAST_JOB)
+        QMessageBox.information(self, "Sent", msg)
+        return msg
+
+    def _watch_job(self, job):
+        from PySide6.QtCore import QTimer
+        t = QTimer(self)
+
+        def tick():
+            if job.done:
+                t.stop()
+                self.statusBar().showMessage("Printing over USB: %s" % (job.error or "finished."), 0)
+            else:
+                self.statusBar().showMessage("Printing over USB: %d%% sent. Keep Hearthmark open." %
+                                             (job.progress() * 100), 0)
+        t.timeout.connect(tick)
+        t.start(2000)
+        self._job_timer = t
+
+    def send_to_embroidery(self):
+        from .. import devices
+        machines = devices.for_kind("embroidery")
+        fmt = machines[0].file_format if machines else "dst"
+        if self.plan is None:
+            self.make_stitches()
+        if self.plan is None:
+            return
+        stops = [p for p in checks.check(self.design, self.plan) if p.level == "stop"]
+        if stops and not self.locked_plan:
+            QMessageBox.warning(self, "Fix this first", "\n".join(p.message for p in stops))
+            return
+        folder = os.path.join(self.project, "Outputs") if self.project else home_folder("Exports")
+        os.makedirs(folder, exist_ok=True)
+        # the chosen machine decides the format, so write after it is picked
+        from .machines_dialog import SendDialog
+        dlg = SendDialog(self, "embroidery", "\u201c%s\u201d" % self.design.name)
+        if not dlg.exec():
+            if getattr(dlg, "reopen", False):
+                return self.send_to_embroidery()
+            return
+        m = dlg.machine()
+        path = os.path.join(folder, "%s.%s" % (self.design.name, m.file_format or fmt))
+        try:
+            export.write_machine_file(self.plan, self.design, path)
+            msg = devices.send(m, path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Could not send", "It did not reach %s.\n\n%s" % (m.name, e))
+            return
+        QMessageBox.information(self, "Sent", msg)
+
+    def send_to_printer(self):
+        if not self.design.shapes:
+            return
+        folder = os.path.join(self.project, "Outputs") if self.project else home_folder("Exports")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, self.design.name + ".stl")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            relief.export(self.design, path, step_mm=self.work.relief_detail.currentData())
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._send("printer", path, "\u201c%s\u201d" % self.design.name)
+
     # ------------------------------------------------------------ assistant steps that use the window
     def run_assistant_action(self, step):
         a = step.action
@@ -1049,6 +1145,14 @@ class MainWindow(QMainWindow):
                 self.export_relief()
             else:
                 self.export_picture()
+            return ""
+        if a == "send":
+            if self.mode == "leather":
+                self.send_to_printer()
+            elif self.mode == "embroider":
+                self.send_to_embroidery()
+            else:
+                return "Drawings can't be sent to a machine; turn them into a stamp or embroidery first."
             return ""
         if a == "build":
             if not self.project:

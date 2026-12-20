@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 UNITS = {"mm": 1.0, "millimeter": 1.0, "millimetre": 1.0, "cm": 10.0, "centimeter": 10.0, "centimetre": 10.0,
          "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4}
 
-APP_ACTIONS = {"stitches", "export", "build", "stamp", "preview"}
+APP_ACTIONS = {"stitches", "export", "build", "stamp", "preview", "send"}
 
 
 @dataclass
@@ -124,6 +124,10 @@ def plan(text, mode="embroider"):
             continue
         if re.search(r"\b(make everything|build|make all)\b", low):
             steps.append(Step("Make everything in the project", "build", {}))
+            continue
+        if re.search(r"\bsend\b.*\b(machine|printer|embroider)", low) or re.search(r"\bprint it\b", low):
+            steps.append(Step("Send it to your %s (you pick which, and nothing starts without your OK)" % (
+                "3D printer" if mode == "leather" or "print" in low else "embroidery machine"), "send", {}))
             continue
         if re.search(r"\b(export|save for|send to)\b", low):
             steps.append(Step("Export for your machine or printer (you choose where to save)", "export", {}))

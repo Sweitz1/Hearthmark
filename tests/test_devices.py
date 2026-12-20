@@ -158,3 +158,48 @@ def test_serial_marlin(gcode):
     for ch in body.encode():
         c ^= ch
     assert int(cs) == c
+
+
+class FakeOllama(BaseHTTPRequestHandler):
+    reply = {"steps": [{"action": "part", "args": {"key": "heart", "size": 35}},
+                       {"action": "material", "args": {"key": "brass-hammered"}},
+                       {"action": "format_disk", "args": {"text": "wipe"}}]}
+    seen = []
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._send({"models": [{"name": "llama3.2:1b"}, {"name": "llama3.2:3b"}]})
+
+    def do_POST(self):
+        FakeOllama.seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self._send({"message": {"role": "assistant", "content": json.dumps(FakeOllama.reply)}})
+
+
+def test_assistant_with_local_ai():
+    from hearthmark import assistant
+    srv = HTTPServer(("127.0.0.1", 0), FakeOllama)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d" % srv.server_port
+    try:
+        steps, source = assistant.smart_plan("a brass heart please", "embroider", url=url)
+        assert source == "llama3.2:3b on this computer"          # the better of the two models
+        assert [s.action for s in steps] == ["part", "material", ""]
+        assert steps[0].label == "Add a heart, 35 mm across, in the middle"
+        assert steps[2].label.startswith("Not sure")
+        sent = FakeOllama.seen[-1]
+        assert sent["format"] == "json" and sent["stream"] is False
+        assert "brass-hammered" in sent["messages"][0]["content"]
+    finally:
+        srv.shutdown()
+    # no Ollama: the built-in rules answer
+    steps, source = assistant.smart_plan("add a star", url="http://127.0.0.1:9")
+    assert source == "built-in rules" and steps[0].action == "part"

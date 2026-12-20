@@ -444,12 +444,19 @@ tie-backs: its designs, its pictures and everything made from them. <b>Make ever
 makes every design for its craft in one press (stitch files and thread sheets, stamps as STL
 and 3MF, drawings as SVG and PNG) into a dated folder under <i>Outputs</i>, with a report.
 The <b>Problems</b> list shows what to look at in every design; double-click one to open it.</p>
+<h3>Mood board</h3>
+<p>Each project has a <b>Mood board</b> for the collection: pin pictures (or drag them in from
+the file manager), color swatches, material swatches, notes and the project's own designs.
+Drag to move, drag the corner square to resize, double-click a note to write in it or a design to
+open it. <b>Save as picture or PDF</b> makes a page to print or share. Pictures you pin are copied
+into the project, so the board keeps working if the original is moved.</p>
 <h3>Simple view and Studio view</h3>
 <p>The two buttons at the right of the toolbar switch views. <b>Simple view</b> has big buttons
 and one panel. <b>Studio view</b> has a dark theme and panels you can move, close and bring back
 from the bar on the left: <b>Parts</b> (ready-made shapes and tools), <b>Layers</b>,
 <b>Properties</b> (position and size in mm, turn and scale sliders, align to the hoop),
-<b>Assistant</b> (type what you want, read the steps, press Do it) and <b>Try it on</b>
+<b>Assistant</b> (type what you want, read the steps, press Do it; with <b>Use local AI</b> on it asks
+the AI model on this computer through Ollama, if one is installed, and otherwise uses its built-in rules) and <b>Try it on</b>
 (the design on velvet or linen, on leather, or on the 3D printer bed, with a light slider).
 <b>Design / Blueprint / Split</b> above the canvas shows a measured blueprint.</p>
 <h3>Sending to your machines</h3>

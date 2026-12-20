@@ -123,3 +123,33 @@ def test_studio_view(tmp_path, monkeypatch):
     assert w.work.left_panel.isVisible() and not w.studio.docks["parts"].isVisible()
     w.dirty = False
     w.close()
+
+
+def test_moodboard_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from PIL import Image
+    from hearthmark import moodboard, project
+    from hearthmark.gui.app import MainWindow
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    p = project.create("Drapery")
+    pic = tmp_path / "swag.jpg"
+    Image.new("RGB", (300, 300), (40, 60, 120)).save(pic)
+    w = MainWindow()
+    w.start("projects")
+    w.open_moodboard(p)
+    assert w.stack.currentWidget() is w.moodboard_page
+    page = w.moodboard_page
+    page.add_pictures([str(pic), str(tmp_path / "notes.txt")])
+    page.add_designs()
+    assert len(moodboard.load(p)["items"]) == 1
+    page._add(moodboard.new_item("material", 400, 400, 200, 200, material="gone-from-library", name="Old"))
+    page._add(moodboard.new_item("material", 600, 400, 200, 200, material="velvet-navy", name="Navy velvet"))
+    assert len(moodboard.load(p)["items"]) == 3
+    first = moodboard.load(p)["items"][0]["id"]
+    g = [i for i in page.scene.items() if isinstance(getattr(i, "data", None), dict) and i.data["id"] == first][0]
+    g.setPos(300, 200)
+    page.item_changed(g)
+    assert moodboard.load(p)["items"][0]["x"] == 300
+    w.go_project()
+    assert w.stack.currentWidget() is w.project_page
+    w.close()

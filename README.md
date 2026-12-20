@@ -4,7 +4,15 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.7 adds **Send to my machine**. Set machines up once in *My machines*, then send with one
+Version 0.8 starts the **fashion studio**: every project has a **Mood board** for the collection.
+Pin pictures (or drag them in), color swatches, material swatches, notes and the project's own
+designs, arrange them, and save the board as a PNG or PDF to print or share.
+The Studio view **Assistant** can now use a local AI model through Ollama (for example the
+`qwen3.5:4b` or `llama3.2:3b` models Tax Suite installs on the Pi). The model only picks from
+Hearthmark's own list of safe steps; Hearthmark writes each step out, you read them and press
+*Do it*, and every step can be undone. Without Ollama it uses its built-in rules, fully offline.
+
+Version 0.7 added **Send to my machine**. Set machines up once in *My machines*, then send with one
 button (also from the assistant: "send it to my printer", and from a project's newest outputs).
 
 | Machine | Ways to connect |
@@ -25,7 +33,7 @@ an align-to-the-hoop pad, switches), a **Design / Blueprint / Split** canvas wit
 blueprint, **Try it on** (the design on velvet, linen, denim or felt, on pressed leather, or on a
 220 mm printer bed, with a light-direction slider), and an offline **Assistant**: type "add a star
 30 mm, then fill it with burgundy velvet", read the steps, press *Do it*. Every step can be undone.
-The assistant understands a fixed set of everyday requests; it does not use an AI model yet.
+
 
 Version 0.5 added **projects**, the first part of the design engineering studio. A project keeps one
 job together in `~/Hearthmark/Projects/<name>` (designs, pictures, outputs). **Make everything**

@@ -61,6 +61,11 @@ class ProjectPage(QWidget):
             b.clicked.connect(lambda _=False, k=key: self.win.new_in_project(k))
             row.addWidget(b)
             self.design_buttons.append(b)
+        b = QPushButton("Mood board")
+        b.setToolTip("Pin pictures, color and material swatches, notes and this collection's designs on one board.")
+        b.clicked.connect(lambda: self.win.open_moodboard(self.path))
+        row.addWidget(b)
+        self.design_buttons.append(b)
         for label, fn in (("Add a file...", self.add_file), ("Open", self.open_selected),
                           ("Show the folder", self.show_folder)):
             b = QPushButton(label)

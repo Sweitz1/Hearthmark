@@ -217,3 +217,176 @@ def _contrast(design):
         if min(colors.distance(c, u) for u in used) > 35:
             return c
     return max((t[1] for t in colors.THREADS), key=lambda c: min(colors.distance(c, u) for u in used))
+
+
+# ------------------------------------------------------------------ local AI (Ollama), when installed
+
+OLLAMA = "http://127.0.0.1:11434"
+PREFERRED_MODELS = ["qwen3.5:4b", "qwen3:4b", "llama3.2:3b", "qwen2.5:3b", "gemma3:4b", "llama3.2:1b"]
+
+ACTIONS = {
+    "part": ("add a ready-made shape in the middle", {"key": "one of: " + ", ".join(
+        k for k, *_ in __import__("hearthmark.parts", fromlist=["PARTS"]).PARTS), "size": "mm across, number"}),
+    "text": ("add words", {"text": "the words", "height": "letter height in mm, number"}),
+    "material": ("fill selected shapes with a material", {"key": "a material id from the list"}),
+    "pattern": ("fill selected shapes with a new seed pattern", {}),
+    "size": ("resize the whole design", {"mm": "longest side in mm, number"}),
+    "fit": ("fit the design to the hoop or plate", {}),
+    "centre": ("move the design to the middle", {}),
+    "rotate": ("turn the selected shapes", {"angle": "degrees, number"}),
+    "merge": ("merge colors", {"n": "how many colors to keep, 1 to 8"}),
+    "stitches": ("make the embroidery stitches", {}),
+    "stamp": ("turn the design into a leather stamp, emboss plate or relief", {"kind": "stamp, plate or relief",
+                                                                              "depth": "mm, number, optional"}),
+    "preview": ("show the preview", {}),
+    "export": ("export a file (the person picks where)", {}),
+    "send": ("send to the embroidery machine or 3D printer (the person confirms)", {}),
+    "build": ("make everything in the project", {}),
+}
+
+
+def ollama_models(url=OLLAMA, timeout=2):
+    import json as _json
+    import urllib.request
+    with urllib.request.urlopen(url + "/api/tags", timeout=timeout) as r:
+        return [m["name"] for m in _json.loads(r.read().decode()).get("models", [])]
+
+
+def pick_model(models, wanted=None):
+    if wanted and wanted in models:
+        return wanted
+    for m in PREFERRED_MODELS:
+        if m in models:
+            return m
+    return models[0] if models else None
+
+
+def _system_prompt(mode):
+    from . import materials
+    lines = ["You turn a home designer's request into steps for the Hearthmark design studio.",
+             "The current workspace is: %s." % {"embroider": "embroidery", "leather": "leather stamp or plate",
+                                                "draw": "drawing"}.get(mode, mode),
+             "Answer ONLY with JSON: {\"steps\": [{\"action\": ..., \"args\": {...}}]}.",
+             "Use only these actions, in the order the person wants them:"]
+    for k, (desc, args) in ACTIONS.items():
+        lines.append("- %s: %s%s" % (k, desc, ("; args: " + "; ".join("%s = %s" % a for a in args.items()))
+                                     if args else ""))
+    lines.append("Material ids: " + ", ".join("%s (%s)" % (m[0], m[1]) for m in materials.BUILTIN))
+    lines.append("If part of the request cannot be done with these actions, add a step with action \"none\" and "
+                 "args {\"text\": what was asked}. Never invent actions. Sizes are millimetres (1 inch = 25.4 mm).")
+    return "\n".join(lines)
+
+
+def describe(action, args, mode="embroider"):
+    """The sentence the person reads for a step, built by Hearthmark itself (never by the AI)."""
+    from . import materials, parts
+    if action == "part":
+        label = next((lbl for k, lbl, *_ in parts.PARTS if k == args.get("key")), args.get("key"))
+        return "Add a %s, %.0f mm across, in the middle" % (str(label).lower(), args.get("size", 40))
+    if action == "text":
+        return "Add the text \u201c%s\u201d, %.0f mm high" % (args.get("text", ""), args.get("height", 20))
+    if action == "material":
+        name = next((m[1] for m in materials.BUILTIN if m[0] == args.get("key")), args.get("key"))
+        return "Fill the selected shapes (or all shapes if none are selected) with %s" % str(name).lower()
+    if action == "size":
+        return "Resize the design so its longest side is %.0f mm" % args.get("mm", 0)
+    if action == "rotate":
+        return "Rotate the selected shapes (or all) by %.0f\u00b0" % args.get("angle", 0)
+    if action == "merge":
+        return "Merge the closest colors so the design uses %d or fewer" % args.get("n", 8)
+    if action == "stamp":
+        kind = args.get("kind", "stamp")
+        label = {"stamp": "a leather stamp", "plate": "an emboss plate", "relief": "a relief"}.get(kind, "a stamp")
+        return "Turn this into %s%s" % (label, (", %.1f mm deep" % args["depth"]) if args.get("depth") else "")
+    fixed = {"pattern": "Fill the selected shapes with a new seed pattern",
+             "fit": "Fit the design to the %s" % ("plate" if mode == "leather" else "hoop"),
+             "centre": "Move the design to the middle", "stitches": "Make the stitches",
+             "preview": "Show the light and shadow preview",
+             "export": "Export for your machine or printer (you choose where to save)",
+             "send": "Send it to your machine (you pick which, and nothing starts without your OK)",
+             "build": "Make everything in the project"}
+    return fixed.get(action, action)
+
+
+def _clean(raw, mode):
+    """Check every step the AI proposed: only known actions, with arguments of the right kind and range."""
+    from . import materials, parts
+    steps = []
+    num = lambda v, lo, hi, d: max(lo, min(hi, float(v))) if isinstance(v, (int, float, str)) and \
+        str(v).replace(".", "", 1).lstrip("-").isdigit() else d
+    for s in raw:
+        if not isinstance(s, dict):
+            continue
+        a = str(s.get("action", "")).lower().strip()
+        args = s.get("args") if isinstance(s.get("args"), dict) else {}
+        if a not in ACTIONS:
+            steps.append(Step("Not sure how to: \u201c%s\u201d" % str(args.get("text") or a)[:120], "",
+                              note="Try simpler words, one thing at a time."))
+            continue
+        clean = {}
+        if a == "part":
+            key = args.get("key")
+            if key not in [k for k, *_ in parts.PARTS]:
+                key = parts.find(str(key or ""))
+            if not key:
+                steps.append(Step("Not sure which shape: \u201c%s\u201d" % args.get("key"), ""))
+                continue
+            clean = {"key": key, "size": num(args.get("size"), 2, 400, 40.0)}
+        elif a == "text":
+            if not str(args.get("text", "")).strip():
+                continue
+            clean = {"text": str(args["text"])[:60], "height": num(args.get("height"), 3, 200, 20.0)}
+        elif a == "material":
+            m = next((m for m in materials.BUILTIN if m[0] == args.get("key")), None)
+            if not m:
+                continue
+            clean = {"key": m[0], "name": m[1]}
+        elif a == "size":
+            clean = {"mm": num(args.get("mm"), 5, 1000, 0)}
+            if not clean["mm"]:
+                continue
+        elif a == "rotate":
+            clean = {"angle": num(args.get("angle"), -360, 360, 0)}
+        elif a == "merge":
+            clean = {"n": int(num(args.get("n"), 1, 8, 8))}
+        elif a == "stamp":
+            kind = args.get("kind") if args.get("kind") in ("stamp", "plate", "relief") else "stamp"
+            d = num(args.get("depth"), 0.2, 10, 0)
+            clean = {"kind": kind, "depth": d or None}
+        steps.append(Step(describe(a, clean, mode), a, clean))
+    return steps
+
+
+def ai_plan(text, mode="embroider", model=None, url=OLLAMA, timeout=180):
+    """Ask the local Ollama model for steps. Raises if Ollama or a model is not there."""
+    import json as _json
+    import urllib.request
+    model = pick_model(ollama_models(url), model)
+    if not model:
+        raise RuntimeError("Ollama has no models yet.")
+    body = {"model": model, "stream": False, "format": "json", "think": False,
+            "options": {"temperature": 0.1},
+            "messages": [{"role": "system", "content": _system_prompt(mode)},
+                         {"role": "user", "content": text}]}
+    req = urllib.request.Request(url + "/api/chat", data=_json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        reply = _json.loads(r.read().decode())
+    content = (reply.get("message") or {}).get("content", "")
+    data = _json.loads(content)
+    raw = data.get("steps") if isinstance(data, dict) else data
+    if not isinstance(raw, list):
+        raise ValueError("The model's answer had no steps.")
+    return _clean(raw, mode), model
+
+
+def smart_plan(text, mode="embroider", model=None, url=OLLAMA):
+    """Local AI first when it is installed; the built-in rules otherwise or if the AI fails.
+    Returns (steps, where the plan came from)."""
+    try:
+        steps, used = ai_plan(text, mode, model, url)
+        if steps:
+            return steps, "%s on this computer" % used
+    except Exception:  # noqa: BLE001
+        pass
+    return plan(text, mode), "built-in rules"

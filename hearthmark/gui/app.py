@@ -17,6 +17,7 @@ from .canvas import Canvas
 from .materials_dialog import MaterialDialog
 from .patterns_dialog import PatternDialog
 from .project_page import ProjectPage
+from .moodboard_page import MoodBoardPage
 from .style import STYLE
 
 CARDS = [
@@ -479,6 +480,8 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.start_page)
         self.stack.addWidget(self.work)
         self.stack.addWidget(self.project_page)
+        self.moodboard_page = MoodBoardPage(self)
+        self.stack.addWidget(self.moodboard_page)
         self.setCentralWidget(self.stack)
         from .studio import Studio
         self.studio = Studio(self)
@@ -550,6 +553,17 @@ class MainWindow(QMainWindow):
             return
         self.project_page.reload(self.project)
         self.stack.setCurrentWidget(self.project_page)
+
+    def open_moodboard(self, project_path=None):
+        """Show the mood board of a project (the current one if none is given)."""
+        path = project_path or self.project
+        if not path:
+            return
+        if self.stack.currentWidget() is self.work and not self.maybe_save():
+            return
+        self.project = path
+        self.moodboard_page.open(path)
+        self.stack.setCurrentWidget(self.moodboard_page)
 
     def new_in_project(self, kind, picture=None):
         """Start a new design inside the current project, saved there straight away."""

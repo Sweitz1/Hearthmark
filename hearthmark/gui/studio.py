@@ -542,6 +542,16 @@ class AssistantPanel(QWidget):
         self.steps = []
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
+        top = QHBoxLayout()
+        self.engine = QLabel("Looking for the local AI...")
+        self.engine.setObjectName("subtitle")
+        self.engine.setWordWrap(True)
+        top.addWidget(self.engine, 1)
+        self.use_ai = Switch("Use local AI")
+        self.use_ai.setChecked(QSettings().value("assistant_ai", True) in (True, "true"))
+        self.use_ai.toggled.connect(lambda v: (QSettings().setValue("assistant_ai", v), self._find_ai()))
+        top.addWidget(self.use_ai)
+        lay.addLayout(top)
         self.log = QTextBrowser()
         self.log.setOpenLinks(False)
         lay.addWidget(self.log, 1)
@@ -563,10 +573,48 @@ class AssistantPanel(QWidget):
         row.addWidget(c)
         lay.addLayout(row)
         self.history = []
+        from concurrent.futures import ThreadPoolExecutor
+        self.pool = ThreadPoolExecutor(max_workers=1)
+        self.job = None
+        self.model = None
+        self.poll = QTimer(self)
+        self.poll.timeout.connect(self._check_job)
         self.clear()
+        self._find_ai()
+
+    def _find_ai(self):
+        if not self.use_ai.isChecked():
+            self.model = None
+            self.engine.setText("Using the built-in rules (local AI switched off).")
+            return
+        try:
+            self.model = assistant.pick_model(assistant.ollama_models(), QSettings().value("assistant_model"))
+        except Exception:  # noqa: BLE001
+            self.model = None
+        self.engine.setText("Using %s on this computer (offline; nothing leaves the house)." % self.model
+                            if self.model else "Using the built-in rules. Install Ollama with a model for a "
+                            "smarter assistant.")
+
+    def _check_job(self):
+        if not self.job or not self.job.done():
+            return
+        self.poll.stop()
+        text = self.pending
+        try:
+            steps, source = self.job.result()
+        except Exception:  # noqa: BLE001
+            steps, source = assistant.plan(text, self.win.mode), "built-in rules"
+        self.job = None
+        self.history[-1] = (text, steps)
+        self.steps = steps
+        self.sources[-1] = source
+        self.entry.setEnabled(True)
+        self.do_btn.setEnabled(any(s.action and not s.done for _, st in self.history for s in (st or [])))
+        self._render()
 
     def clear(self):
         self.history = []
+        self.sources = []
         self.steps = []
         self.do_btn.setEnabled(False)
         self._render()
@@ -574,10 +622,16 @@ class AssistantPanel(QWidget):
     def _render(self):
         html = ["<div style='color:#9da0a8'>Works offline. Nothing changes until you press <b>Do it</b>, "
                 "and every step can be undone.</div>"]
-        for prompt, steps in self.history:
+        for i, (prompt, steps) in enumerate(self.history):
             html.append("<div style='background:#2b2d30;border-radius:6px;padding:8px;margin-top:10px'>"
                         "<b>Request</b><br>%s</div>" % _esc(prompt))
-            html.append("<div style='margin-top:6px;color:#9da0a8'><b>Steps</b></div>")
+            src = self.sources[i] if i < len(self.sources) else ""
+            if steps is None:
+                html.append("<div style='margin-top:6px;color:#9da0a8'>Thinking with %s... (on a Raspberry Pi "
+                            "this can take a minute)</div>" % _esc(src))
+                continue
+            html.append("<div style='margin-top:6px;color:#9da0a8'><b>Steps</b> <i>(planned by %s)</i></div>"
+                        % _esc(src))
             for s in steps:
                 if not s.action:
                     mark, colr = "\u2717", "#e08a8a"
@@ -592,19 +646,30 @@ class AssistantPanel(QWidget):
 
     def make_plan(self):
         text = self.entry.text().strip()
-        if not text:
+        if not text or self.job:
+            return
+        self.entry.clear()
+        if self.model:
+            self.pending = text
+            self.history.append((text, None))
+            self.sources.append(self.model)
+            self.entry.setEnabled(False)
+            self.do_btn.setEnabled(False)
+            self.job = self.pool.submit(assistant.smart_plan, text, self.win.mode, self.model)
+            self.poll.start(200)
+            self._render()
             return
         self.steps = assistant.plan(text, self.win.mode)
         self.history.append((text, self.steps))
-        self.entry.clear()
-        self.do_btn.setEnabled(any(s.action and not s.done for _, st in self.history for s in st))
+        self.sources.append("built-in rules")
+        self.do_btn.setEnabled(any(s.action and not s.done for _, st in self.history for s in (st or [])))
         self._render()
 
     def run(self):
         self.do_btn.setEnabled(False)
         w = self.win
         sel = list(w.work.canvas.selected_ids())
-        for s in [st for _, steps in self.history for st in steps]:
+        for s in [st for _, steps in self.history for st in (steps or [])]:
             if not s.action or s.done:
                 continue
             try:

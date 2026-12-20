@@ -56,3 +56,30 @@ def test_assistant_plans_and_applies():
     assistant.apply(d, assistant.plan("make it 50 mm")[0])
     b = d.bounds()
     assert abs(max(b[2] - b[0], b[3] - b[1]) - 50) < 0.5
+
+
+def test_moodboard_pin_render_export(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from PIL import Image
+    from hearthmark import moodboard, project
+    p = project.create("Spring velvet")
+    pic = tmp_path / "drape.png"
+    Image.new("RGB", (400, 300), (120, 20, 40)).save(pic)
+    b = moodboard.load(p)
+    assert b["items"] == []
+    moodboard.pin_picture(p, b, str(pic), 50, 60)
+    b["items"].append(moodboard.new_item("swatch", 500, 60, 160, 160, color="#c9a227"))
+    b["items"].append(moodboard.new_item("note", 700, 60, 300, 180, text="Deep wine velvet, gold trim, quiet lines."))
+    b["items"].append(moodboard.new_item("material", 50, 500, 200, 200, material="velvet-burgundy", name="Burgundy velvet"))
+    moodboard.save(p, b)
+    b2 = moodboard.load(p)
+    assert len(b2["items"]) == 4
+    rel = b2["items"][0]["path"]
+    assert not os.path.isabs(rel) and os.path.exists(moodboard.resolve(p, rel))   # copied into the project
+    img = moodboard.render(p, b2, 0.5)
+    assert img.size == (moodboard.BOARD_W // 2, moodboard.BOARD_H // 2)
+    assert img.getpixel((600 // 2 + 10, 140 // 2))[:3] == (0xc9, 0xa2, 0x27)
+    for ext in ("png", "pdf"):
+        out = tmp_path / ("board." + ext)
+        moodboard.export(p, b2, str(out))
+        assert out.stat().st_size > 1000

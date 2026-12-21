@@ -56,7 +56,7 @@ class ProjectPage(QWidget):
         row = QHBoxLayout()
         self.design_buttons = []
         for label, key in (("New embroidery", "embroider"), ("New stamp or plate", "leather"),
-                           ("New drawing", "draw")):
+                           ("New drawing", "draw"), ("New sewing pattern", "sew")):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, k=key: self.win.new_in_project(k))
             row.addWidget(b)
@@ -196,6 +196,18 @@ class ProjectPage(QWidget):
                                  os.path.splitext(os.path.basename(f))[0])
             it.setData(Qt.UserRole, f)
             self.designs.addItem(it)
+        for f in project.patterns(self.path):
+            pm = QPixmap()
+            data = project.pattern_preview(f)
+            if data:
+                pm.loadFromData(data)
+            if pm.isNull():
+                pm = QPixmap(150, 150)
+                pm.fill(Qt.white)
+            it = QListWidgetItem(QIcon(pm.scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation)),
+                                 "Pattern: " + os.path.splitext(os.path.basename(f))[0])
+            it.setData(Qt.UserRole, f)
+            self.designs.addItem(it)
         for f in project.pictures(self.path):
             it = QListWidgetItem(QIcon(QPixmap(f).scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation)),
                                  "Picture: " + os.path.basename(f))
@@ -208,7 +220,7 @@ class ProjectPage(QWidget):
             self.open_design(it.data(Qt.UserRole))
 
     def open_design(self, path):
-        if path.lower().endswith(".hmk"):
+        if path.lower().endswith((".hmk", ".hmp")):
             self.win.open_path(path)
         else:
             self.win.new_in_project("draw", picture=path)
@@ -216,7 +228,7 @@ class ProjectPage(QWidget):
     def add_file(self):
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Add to the project", os.path.expanduser("~"),
-            "Designs and pictures (*.hmk *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp *.svg)")
+            "Designs and pictures (*.hmk *.hmp *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp *.svg)")
         for p in paths:
             project.add_file(self.path, p)
         if paths:

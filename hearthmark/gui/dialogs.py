@@ -444,6 +444,21 @@ tie-backs: its designs, its pictures and everything made from them. <b>Make ever
 makes every design for its craft in one press (stitch files and thread sheets, stamps as STL
 and 3MF, drawings as SVG and PNG) into a dated folder under <i>Outputs</i>, with a report.
 The <b>Problems</b> list shows what to look at in every design; double-click one to open it.</p>
+<h3>Sewing patterns</h3>
+<p><b>Sew clothing or drapes</b> drafts pattern pieces: a fitted top with sleeves, a straight or A-line
+skirt, trousers, or drapes with lining and tie-backs. Choose <b>standard sizes</b> (tick several to grade
+a set; <i>All sizes</i> shows them nested) or <b>made to measure</b> for one person. Each piece has its
+seam allowance, grain line, notches, darts and cutting instructions. <i>Cutting layout</i> shows how
+much fabric to buy for your fabric width; tick the velvet box so every piece points the same way.</p>
+<p><b>Measurements:</b> press <i>New person</i>, then type each measurement (hover a line for how to
+measure), or press <b>Auto-measure from a 3D body scan</b> and pick the scan (OBJ, PLY or STL, standing in
+an A-pose) or the measurement file the scanner or its app exports (CSV or JSON). Lines the scan cannot
+give are marked <i>estimated: check with a tape</i>. Measurements stay only on this computer.</p>
+<p><b>Make the files</b> writes, at true scale: a full-size PDF for a plotter or print shop, a home
+printer PDF on Letter or A4 pages (print at 100 %, measure the 10 cm and 4 inch squares, tape pages
+together by their letters and numbers), an HP-GL plot file, SVG, DXF for other pattern software and the
+cutting layout. <b>Send to my plotter</b> sends it to a plotter set up in <i>My machines</i>. These are
+basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
 <h3>Mood board</h3>
 <p>Each project has a <b>Mood board</b> for the collection: pin pictures (or drag them in from
 the file manager), color swatches, material swatches, notes and the project's own designs.

@@ -77,6 +77,31 @@ def designs(path):
     return [os.path.join(d, f) for f in sorted(os.listdir(d), key=str.lower) if f.lower().endswith(".hmk")]
 
 
+def patterns(path):
+    """Sewing patterns (.hmp) in the project's Designs folder."""
+    d = os.path.join(path, "Designs")
+    os.makedirs(d, exist_ok=True)
+    return [os.path.join(d, f) for f in sorted(os.listdir(d), key=str.lower) if f.lower().endswith(".hmp")]
+
+
+def pattern_preview(pattern_path, px=150):
+    """A small picture of a sewing pattern's pieces (PNG bytes), or None."""
+    import io
+    from . import sewing
+    try:
+        pat = sewing.load_pattern(pattern_path)
+        pieces = sewing.pieces_for(pat)
+        placed, used, _w = sewing.layout(pieces, 900, for_cutting=False)
+        d = sewing.drawing_for(placed, 900, used)
+        d.texts = []
+        img = sewing.to_png(d, px / max(d.width, d.height))
+    except Exception:  # noqa: BLE001
+        return None
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def pictures(path):
     d = os.path.join(path, "Pictures")
     os.makedirs(d, exist_ok=True)
@@ -100,7 +125,7 @@ def project_of(design_path):
 def add_file(path, src):
     """Copy a picture or a design into the project. Never overwrites: picks a new name instead."""
     import shutil
-    sub = "Designs" if src.lower().endswith(".hmk") else "Pictures"
+    sub = "Designs" if src.lower().endswith((".hmk", ".hmp")) else "Pictures"
     base, ext = os.path.splitext(os.path.basename(src))
     dest = os.path.join(path, sub, base + ext)
     n = 2
@@ -134,7 +159,15 @@ class Item:
     error: str = ""
 
 
-KIND_NAMES = {"embroider": "Embroidery", "leather": "Stamp or plate", "draw": "Drawing"}
+KIND_NAMES = {"embroider": "Embroidery", "leather": "Stamp or plate", "draw": "Drawing", "sew": "Sewing pattern"}
+
+
+def _note(text, level="warn"):
+    from .checks import Problem
+    try:
+        return Problem(level, text)
+    except TypeError:
+        return Problem(level=level, text=text)
 
 
 def problems_for(design, plan=None):
@@ -162,6 +195,16 @@ def check_all(path, progress=None):
             out.append(Item(f, d.name, d.kind, problems_for(d)))
         except Exception as e:  # noqa: BLE001
             out.append(Item(f, os.path.basename(f), "?", error=str(e)))
+    from . import sewing
+    for f in patterns(path):
+        try:
+            pat = sewing.load_pattern(f)
+            probs = []
+            if pat.get("source") == "profile":
+                probs = [_note(w) for w in sewing.check_measures(sewing.measures_for(pat)[0])]
+            out.append(Item(f, pat["name"], "sew", probs))
+        except Exception as e:  # noqa: BLE001
+            out.append(Item(f, os.path.basename(f), "sew", error=str(e)))
     return out
 
 
@@ -228,6 +271,20 @@ def build(path, progress=None, now=None):
                 hw, hh = d.hoop_size()
                 render.design_image(d, px_per_mm=render.px_per_mm_for(hw, hh, 1920)).save(png)
                 it.files = [svg, png]
+        except Exception as e:  # noqa: BLE001
+            it.error = "Could not make it: %s" % e
+    from . import sewing
+    for f in patterns(path):
+        base = os.path.splitext(os.path.basename(f))[0]
+        it = Item(f, base, "sew")
+        items.append(it)
+        try:
+            pat = sewing.load_pattern(f)
+            it.name = pat["name"]
+            it.files, report = sewing.outputs(pat, run, sewing._safe(base))
+            if pat.get("source") == "profile":
+                it.problems = [_note(w) for w in sewing.check_measures(sewing.measures_for(pat)[0])]
+            it.problems += [_note(r, "info") for r in report]
         except Exception as e:  # noqa: BLE001
             it.error = "Could not make it: %s" % e
     _write_report(run, items)

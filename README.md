@@ -4,7 +4,32 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.8 starts the **fashion studio**: every project has a **Mood board** for the collection.
+Version 0.9 goes **from measurements to the pattern on the plotter**. *Sew clothing or drapes* drafts
+pattern pieces (fitted top with sleeves, skirt, trousers, drapes with lining and tie-backs) with seam
+allowance, grain lines, notches, darts and cutting instructions.
+
+* **Standard sizes**, graded: Women US 6 to 20 and Men chest 36 to 48 (Hearthmark's own size charts),
+  shown nested in one colour per size.
+* **Made to measure**: a measurement profile for each person, in inches or cm, with how-to-measure help.
+  Profiles are kept only on this computer (`~/Hearthmark/Measurements`, readable only by you).
+* **Auto-measure from a 3D body scan**: open the scan itself (OBJ, PLY or STL, standing in an A-pose)
+  and Hearthmark measures bust, waist, hip, neck, upper arm and knee girths, height, rise and the
+  lengths between them; or open the measurement export (CSV or JSON) of a body scanner or scanning
+  app (Fit3D, Styku, ShapeScale, TrueToForm and others: names are matched to Hearthmark's
+  measurements). Anything a scan cannot give is filled from the nearest size and marked to check.
+* **True-scale outputs**: full-size PDF for wide-format printers, plotters and print shops; home-printer
+  PDF tiled on Letter, A4, Legal, A3 or Tabloid with 10 cm and 4 inch test squares and a page map;
+  HP-GL (.plt) for pen plotters and cutters; SVG; DXF in the AAMA style for other pattern software;
+  a cutting layout with how much fabric (and lining) to buy.
+* **Plotters in My machines**: a printer queue on this computer (HP DesignJet, Canon imagePROGRAF,
+  Epson SureColor... always at 100 %), HP-GL over the network (port 9100), a USB or serial cable, a USB
+  stick or a hot folder.
+
+The pattern blocks are starting points: sew a test garment before cutting good fabric. The scan
+measuring was tested on a synthetic body, not yet on a real scan; plotters were tested against
+stand-ins, not real machines.
+
+Version 0.8 started the **fashion studio**: every project has a **Mood board** for the collection.
 Pin pictures (or drag them in), color swatches, material swatches, notes and the project's own
 designs, arrange them, and save the board as a PNG or PDF to print or share.
 The Studio view **Assistant** can now use a local AI model through Ollama (for example the

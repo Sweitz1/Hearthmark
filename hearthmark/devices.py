@@ -47,8 +47,14 @@ KINDS = {
                 ("prusalink", "Prusa on the network (PrusaLink)"), ("duet", "Duet (RepRapFirmware)"),
                 ("bambu", "Bambu Lab in LAN mode (upload only)"), ("serial", "USB cable to the printer (Marlin)"),
                 ("card", "SD card or USB stick"), ("slicer", "Open in my slicer")],
+    "plotter": [("queue", "A printer queue on this computer (wide-format printers and plotters set up in Printers)"),
+                ("network", "On the network, HP-GL to port 9100 (pen and cutting plotters, wide-format printers)"),
+                ("cable", "USB or serial cable, HP-GL (pen plotters, vinyl and pattern cutters)"),
+                ("usb", "USB stick the plotter prints from"),
+                ("folder", "A folder the plotter reads (network share or hot folder)")],
 }
-NETWORK = {"octoprint", "moonraker", "prusalink", "duet", "bambu", "ftp"}
+KIND_NAMES = {"embroidery": "embroidery machine", "printer": "3D printer", "plotter": "plotter or wide printer"}
+NETWORK = {"octoprint", "moonraker", "prusalink", "duet", "bambu", "ftp", "network"}
 NEEDS_GCODE = {"octoprint", "moonraker", "prusalink", "duet", "serial", "card"}
 
 
@@ -59,7 +65,7 @@ class Machine:
     method: str               # see KINDS
     address: str = ""         # http://octopi.local, or a folder path
     api_key: str = ""
-    file_format: str = "dst"  # embroidery machines: dst, pes, jef, exp, vp3, xxx, u01
+    file_format: str = "dst"  # embroidery machines: dst, pes, jef, exp, vp3, xxx, u01; plotters: plt or pdf
     profile: str = ""         # printers: PrusaSlicer .ini profile
     user: str = ""            # ftp user (bambu uses bblp)
     port: str = ""            # serial device such as /dev/ttyUSB0
@@ -184,6 +190,28 @@ def test(m):
         with _ftp(m) as f:
             f.pwd()
         return "Connected by FTP."
+    if m.method == "queue":
+        qs = print_queues()
+        if not qs:
+            raise FileNotFoundError("No printers are set up on this computer. Add the plotter in Settings > Printers.")
+        if m.address and m.address not in qs:
+            raise FileNotFoundError("No printer queue called %s. Found: %s" % (m.address, ", ".join(qs)))
+        return "Will print to %s." % (m.address or qs[0])
+    if m.method == "network":
+        import socket
+        host, port = _host_port(m.address)
+        with socket.create_connection((host, port), timeout=6):
+            pass
+        return "The plotter answers at %s port %d." % (host, port)
+    if m.method == "cable":
+        ports = serial_ports() + plotter_ports()
+        port = m.port or (ports[0] if ports else "")
+        if not port:
+            raise FileNotFoundError("No plotter is plugged in (looked for /dev/ttyUSB*, /dev/ttyACM* and /dev/usb/lp*).")
+        if not os.access(port, os.W_OK):
+            raise PermissionError("Hearthmark may not use %s. Run this once, then log out and in again:\n"
+                                  "sudo usermod -aG dialout,lp $USER" % port)
+        return "Will plot through %s." % port
     if m.method == "serial":
         ports = serial_ports()
         port = m.port or (ports[0] if ports else "")
@@ -359,6 +387,150 @@ class SerialPrint:
         raise TimeoutError("The printer stopped answering.")
 
 
+# ------------------------------------------------------------------ plotters
+
+def print_queues():
+    """Printer queues set up on this computer (CUPS)."""
+    try:
+        out = subprocess.run(["lpstat", "-e"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [ln.strip() for ln in out.splitlines() if ln.strip()]
+
+
+def plotter_ports():
+    import glob
+    return sorted(glob.glob("/dev/usb/lp*"))
+
+
+def _host_port(address, default=9100):
+    a = (address or "").strip().replace("socket://", "").replace("http://", "").rstrip("/")
+    if not a:
+        raise ValueError("Type the plotter's address, for example 192.168.1.70")
+    if a.count(":") == 1:
+        h, p = a.split(":")
+        return h, int(p)
+    return a, default
+
+
+class PlotJob:
+    """Sends an HP-GL file through a cable a little at a time (the plotter draws while it
+    receives). Same progress interface as SerialPrint."""
+
+    def __init__(self, port, baud, path):
+        self.port, self.baud, self.path = port, int(baud or 9600), path
+        with open(path, "rb") as f:
+            self.data = f.read()
+        self.lines = self.data.split(b";")
+        self.sent = 0
+        self.error = ""
+        self.done = False
+        self.stop = False
+        self.thread = None
+
+    def start(self):
+        import threading
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        return self
+
+    def progress(self):
+        return self.sent / max(1, len(self.data))
+
+    def _run(self):
+        try:
+            if self.port.startswith("/dev/usb/lp"):
+                write, close = self._open_lp()
+            else:
+                write, close = self._open_tty()
+            try:
+                for i in range(0, len(self.data), 256):
+                    if self.stop:
+                        break
+                    write(self.data[i:i + 256])
+                    self.sent = min(len(self.data), i + 256)
+            finally:
+                close()
+        except Exception as e:  # noqa: BLE001
+            self.error = str(e)
+        self.done = True
+
+    def _open_lp(self):
+        fd = os.open(self.port, os.O_WRONLY)
+        return (lambda b: os.write(fd, b)), (lambda: os.close(fd))
+
+    def _open_tty(self):
+        try:
+            import serial
+            s = serial.Serial(self.port, self.baud, xonxoff=True, timeout=5, write_timeout=60)
+            return s.write, s.close
+        except ImportError:
+            pass
+        import termios
+        import tty
+        fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY)
+        try:
+            tty.setraw(fd)
+            attrs = termios.tcgetattr(fd)
+            speed = getattr(termios, "B%d" % self.baud, termios.B9600)
+            attrs[4] = attrs[5] = speed
+            attrs[0] |= termios.IXON           # the plotter says "wait" (XOFF) when its memory is full
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        except termios.error:
+            pass
+
+        def write(b):
+            view = memoryview(b)
+            while view:
+                n = os.write(fd, view)
+                view = view[n:]
+        return write, lambda: os.close(fd)
+
+
+def send_plot(m, path):
+    """Send a pattern file (.plt HP-GL or .pdf) to a plotter. Plotting starts as it arrives."""
+    name = os.path.basename(path)
+    if m.method == "queue":
+        if not path.lower().endswith(".pdf"):
+            raise ValueError("Printer queues take the full-size PDF.")
+        cmd = ["lp", "-o", "print-scaling=none", "-o", "fit-to-page=false", "-t", name]
+        if m.address:
+            cmd[1:1] = ["-d", m.address]
+        r = subprocess.run(cmd + [path], capture_output=True, text=True, timeout=120)
+        if r.returncode:
+            raise RuntimeError(r.stderr.strip() or "The print queue refused the file.")
+        return "Sent %s to %s at full size (100 %%)." % (name, m.address or "the default printer")
+    if m.method == "network":
+        import socket
+        if not path.lower().endswith((".plt", ".hpgl")):
+            raise ValueError("Network plotters take the HP-GL file (.plt).")
+        host, port = _host_port(m.address)
+        with open(path, "rb") as f, socket.create_connection((host, port), timeout=15) as sock:
+            sock.sendall(f.read())
+        return "Sent %s to the plotter at %s." % (name, host)
+    if m.method == "cable":
+        if not path.lower().endswith((".plt", ".hpgl")):
+            raise ValueError("Plotters on a cable take the HP-GL file (.plt).")
+        ports = serial_ports() + plotter_ports()
+        port = m.port or (ports[0] if ports else "")
+        if not port:
+            raise FileNotFoundError("No plotter is plugged in.")
+        job = PlotJob(port, m.baud or 9600, path).start()
+        global LAST_JOB
+        LAST_JOB = job
+        return "Plotting %s through %s. Keep Hearthmark open until it finishes." % (name, port)
+    if m.method == "usb":
+        sticks = usb_targets()
+        if not sticks:
+            raise FileNotFoundError("Plug in the plotter's USB stick first.")
+        _copy(path, sticks[0])
+        return "Copied %s to %s. Eject it safely, then print it from the plotter's panel." % (name, sticks[0])
+    if m.method == "folder":
+        dest = _copy(path, m.address)
+        return "Copied %s to %s." % (name, os.path.dirname(dest))
+    raise ValueError("Unknown way to connect: %s" % m.method)
+
+
 # ------------------------------------------------------------------ files
 
 def usb_targets():
@@ -418,6 +590,8 @@ def send(m, path, start=False, folder_on_stick=None):
     """Send a finished file to a machine. `path` is a stitch file for embroidery machines and an
     STL/3MF for printers. Returns a sentence for the person."""
     name = os.path.basename(path)
+    if m.kind == "plotter":
+        return send_plot(m, path)
     if m.kind == "embroidery":
         if m.method == "ftp":
             with _ftp(m) as f, open(path, "rb") as fh:

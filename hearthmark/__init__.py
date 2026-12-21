@@ -2,7 +2,7 @@
 import os
 import sys
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 # Bundled MIT-licensed libraries (pyembroidery, svgelements) live in third_party/.
 _HERE = os.path.dirname(os.path.abspath(__file__))

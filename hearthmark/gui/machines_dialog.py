@@ -21,7 +21,8 @@ class MachinesDialog(QDialog):
         self.list.currentRowChanged.connect(self._pick)
         left.addWidget(self.list, 1)
         row = QHBoxLayout()
-        for label, kind in (("Add embroidery machine", "embroidery"), ("Add 3D printer", "printer")):
+        for label, kind in (("Add embroidery machine", "embroidery"), ("Add 3D printer", "printer"),
+                            ("Add plotter", "plotter")):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, k=kind: self._new(k))
             row.addWidget(b)
@@ -64,7 +65,7 @@ class MachinesDialog(QDialog):
         self.port.setEditable(True)
         srow.addWidget(self.port, 1)
         self.baud = QComboBox()
-        for b in (115200, 250000, 57600, 230400):
+        for b in (115200, 250000, 57600, 230400, 9600, 19200, 38400):
             self.baud.addItem("%d" % b, b)
         srow.addWidget(self.baud)
         self.port_label = QLabel("USB port and speed")
@@ -105,7 +106,7 @@ class MachinesDialog(QDialog):
         self.machines = devices.load()
         row = 0
         for i, m in enumerate(self.machines):
-            it = QListWidgetItem("%s  (%s)" % (m.name, "embroidery" if m.kind == "embroidery" else "3D printer"))
+            it = QListWidgetItem("%s  (%s)" % (m.name, devices.KIND_NAMES.get(m.kind, m.kind)))
             self.list.addItem(it)
             if m.id == select_id:
                 row = i
@@ -113,11 +114,13 @@ class MachinesDialog(QDialog):
         if self.machines:
             self.list.setCurrentRow(row)
         else:
-            self.help.setText("Add your embroidery machine or 3D printer, then Hearthmark can send work to it.")
+            self.help.setText("Add your embroidery machine, 3D printer or plotter, then Hearthmark can send work to it.")
 
     def _new(self, kind):
-        m = devices.Machine(name="My embroidery machine" if kind == "embroidery" else "My 3D printer", kind=kind,
+        m = devices.Machine(name="My " + devices.KIND_NAMES[kind].split(" or ")[0], kind=kind,
                             method=devices.KINDS[kind][0][0])
+        if kind == "plotter":
+            m.file_format, m.baud = "pdf", 9600
         devices.add(m)
         self._reload(m.id)
 
@@ -132,7 +135,7 @@ class MachinesDialog(QDialog):
             return
         m = self.current = self.machines[row]
         self.name.setText(m.name)
-        self.kind_label.setText("Embroidery machine" if m.kind == "embroidery" else "3D printer")
+        self.kind_label.setText(devices.KIND_NAMES.get(m.kind, m.kind).capitalize())
         for b in self.methods.buttons():
             self.methods.removeButton(b)
             b.setParent(None)
@@ -144,14 +147,23 @@ class MachinesDialog(QDialog):
             self.method_lay.addWidget(rb)
         self.address.setText(m.address)
         self.api_key.setText(m.api_key)
+        self.fmt.clear()
+        fmts = ([("plt", "HP-GL plot file (.plt)", ""), ("pdf", "Full-size PDF", "")] if m.kind == "plotter"
+                else export.MACHINES)
+        for key, label, _ext in fmts:
+            self.fmt.addItem(label, key)
         self.fmt.setCurrentIndex(max(0, self.fmt.findData(m.file_format)))
         self.profile.setText(m.profile)
         self.user.setText(m.user)
         self.port.clear()
-        self.port.addItems(devices.serial_ports() or ["/dev/ttyUSB0"])
+        self.port.addItems((devices.serial_ports() + (devices.plotter_ports() if m.kind == "plotter" else []))
+                           or ["/dev/ttyUSB0"])
         if m.port:
             self.port.setCurrentText(m.port)
         self.baud.setCurrentIndex(max(0, self.baud.findData(m.baud or 115200)))
+        if self.baud.findData(m.baud) < 0 and m.baud:
+            self.baud.addItem("%d" % m.baud, m.baud)
+            self.baud.setCurrentIndex(self.baud.count() - 1)
         self._show_fields()
 
     def method(self):
@@ -162,13 +174,15 @@ class MachinesDialog(QDialog):
         m = self.current
         meth = self.method()
         net = meth in devices.NETWORK
-        self.address_label.setVisible(net or meth == "folder")
-        self.address.setVisible(net or meth == "folder")
+        self.address_label.setVisible(net or meth in ("folder", "queue"))
+        self.address.setVisible(net or meth in ("folder", "queue"))
         self.browse.setVisible(meth == "folder")
-        self.address_label.setText("Folder" if meth == "folder" else "Address")
+        self.address_label.setText({"folder": "Folder", "queue": "Printer name"}.get(meth, "Address"))
         self.address.setPlaceholderText({"folder": "/mnt/machine-share", "bambu": "the printer's IP, e.g. 192.168.1.50",
                                          "ftp": "192.168.1.60", "prusalink": "http://prusa-mk4.local",
-                                         "duet": "http://duet.local"}.get(meth, "http://octopi.local"))
+                                         "duet": "http://duet.local", "network": "192.168.1.70 (port 9100)",
+                                         "queue": "empty = the default printer; see Settings > Printers"
+                                         }.get(meth, "http://octopi.local"))
         self.key_label.setText({"bambu": "Access code", "ftp": "Password", "duet": "Board password"}.get(meth, "API key"))
         self.api_key.setPlaceholderText({"octoprint": "OctoPrint: Settings > Application Keys",
                                          "prusalink": "on the printer: Settings > Network > PrusaLink",
@@ -176,12 +190,12 @@ class MachinesDialog(QDialog):
                                          "duet": "leave empty if none was set"}.get(meth, ""))
         self.user_label.setVisible(meth == "ftp")
         self.user.setVisible(meth == "ftp")
-        self.port_label.setVisible(meth == "serial")
-        self.port.setVisible(meth == "serial")
-        self.baud.setVisible(meth == "serial")
-        self.key_label.setVisible(net)
-        self.api_key.setVisible(net)
-        emb = m.kind == "embroidery"
+        self.port_label.setVisible(meth in ("serial", "cable"))
+        self.port.setVisible(meth in ("serial", "cable"))
+        self.baud.setVisible(meth in ("serial", "cable"))
+        self.key_label.setVisible(net and meth != "network")
+        self.api_key.setVisible(net and meth != "network")
+        emb = m.kind in ("embroidery", "plotter")
         self.fmt_label.setVisible(emb)
         self.fmt.setVisible(emb)
         slices = meth in devices.NEEDS_GCODE
@@ -203,7 +217,15 @@ class MachinesDialog(QDialog):
             "serial": "A USB cable straight to the printer (Marlin: Creality, Prusa MK3, Anycubic, Artillery...). "
                       "Sliced with PrusaSlicer, then sent line by line. Keep Hearthmark open while it prints.",
             "slicer": "Opens the model in your slicer (PrusaSlicer, Cura, OrcaSlicer...) to slice and print there.",
+            "queue": "For wide-format printers and plotters already set up on this computer (HP DesignJet, Canon "
+                     "imagePROGRAF, Epson SureColor...). Sends the full-size PDF at 100 %, never shrunk to fit.",
+            "network": "Sends the HP-GL plot file straight to the plotter's network port (usually 9100).",
+            "cable": "Pen plotters, vinyl cutters and pattern cutters on a USB or serial cable that take HP-GL "
+                     "(most do; check the plotter's speed setting, often 9600). Plotting starts as it arrives.",
         }
+        if m.kind == "plotter":
+            tips["usb"] = "Copies the plot file to the USB stick; print it from the plotter's own panel."
+            tips["folder"] = "For plotters with a network hot folder: pick that folder."
         self.help.setText(tips.get(meth, ""))
 
     def _browse_folder(self):
@@ -262,8 +284,7 @@ class SendDialog(QDialog):
             self.group.addButton(rb, i)
             lay.addWidget(rb)
         if not self.machines:
-            lay.addWidget(QLabel("No %s is set up yet." % ("embroidery machine" if kind == "embroidery"
-                                                           else "3D printer")))
+            lay.addWidget(QLabel("No %s is set up yet." % devices.KIND_NAMES.get(kind, kind)))
         setup = QPushButton("My machines...")
         setup.clicked.connect(self._setup)
         lay.addWidget(setup)

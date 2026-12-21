@@ -153,3 +153,52 @@ def test_moodboard_page(tmp_path, monkeypatch):
     w.go_project()
     assert w.stack.currentWidget() is w.project_page
     w.close()
+
+
+def test_pattern_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from bodymesh import body
+    from hearthmark import project, sewing
+    from hearthmark.gui.app import MainWindow
+    from hearthmark.gui.pattern_page import MeasurementsDialog
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    p = project.create("Evening wear")
+    w = MainWindow()
+    w.start("projects")
+    w.new_in_project("sew")
+    pg = w.pattern_page
+    assert w.stack.currentWidget() is pg and pg.path.endswith("Pattern 1.hmp")
+    pg.garments.buttons()[1].click()                          # skirt
+    assert pg.pat["garment"] == "skirt" and "flare" in pg.opt_widgets
+    pg.opt_widgets["flare"][0].setValue(pg.opt_widgets["flare"][0].value() + 2)
+    assert pg.pat["options"]["flare"] > 0
+    pg.size_cb["16"].setChecked(True)
+    pg.views.button(1).click()
+    assert "Fabric to buy" in pg.report.text()
+    # a person auto-measured from a scan
+    v, f, _truth = body()
+    with open(tmp_path / "scan.obj", "w") as fh:
+        fh.writelines("v %f %f %f\n" % tuple(q) for q in v)
+        fh.writelines("f %d %d %d\n" % (a + 1, b + 1, c + 1) for a, b, c in f)
+    prof = sewing.new_profile("Ann")
+    dlg = MeasurementsDialog(pg, prof)
+    m = dlg.auto_measure(str(tmp_path / "scan.obj"))
+    assert m and "estimated" in dlg.flags["shoulder"].text() and dlg.flags["bust"].text() == ""
+    dlg._save()
+    pg._fill_people()
+    pg.src_person.setChecked(True)
+    pg.person.setCurrentText("Ann")
+    pg._person()
+    assert pg.pat["source"] == "profile" and pg.pat["profile"] == "Ann"
+    files = pg.make_files(quiet=True)
+    assert any(x.endswith(".plt") for x in files)
+    pg.save()
+    assert sewing.load_pattern(pg.path)["profile"] == "Ann"
+    w.go_project()
+    assert any(w.project_page.designs.item(i).text().startswith("Pattern:")
+               for i in range(w.project_page.designs.count()))
+    run, items = project.build(p)
+    assert [i.kind for i in items] == ["sew"] and items[0].files
+    w.close()

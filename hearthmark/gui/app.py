@@ -18,6 +18,7 @@ from .materials_dialog import MaterialDialog
 from .patterns_dialog import PatternDialog
 from .project_page import ProjectPage
 from .moodboard_page import MoodBoardPage
+from .pattern_page import PatternPage
 from .style import STYLE
 
 CARDS = [
@@ -25,6 +26,7 @@ CARDS = [
     ("leather", "Emboss or tool leather", "Stamps and emboss plates to 3D-print (STL, 3MF)", True),
     ("print", "Print a tool or prototype", "Coming in a later version", False),
     ("casting", "Make a casting pattern", "Coming in a later version", False),
+    ("sew", "Sew clothing or drapes", "Patterns from sizes or a person's measurements; plotter and printer files", True),
     ("draw", "Just draw", "Shapes, text and pictures; save as SVG or PNG", True),
     ("open", "Open a design", "A design, drawing, picture or stitch file", True),
     ("projects", "My projects", "One folder per job; make everything at once", True),
@@ -32,8 +34,8 @@ CARDS = [
 
 STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only")]
 
-OPEN_FILTER = ("Everything Hearthmark opens (*.hmk *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
-               "Hearthmark designs (*.hmk);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
+OPEN_FILTER = ("Everything Hearthmark opens (*.hmk *.hmp *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
+               "Hearthmark designs (*.hmk);;Sewing patterns (*.hmp);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
                "Embroidery files (%s)") % (" ".join("*" + e for e in importers.STITCH_TYPES),
                                             " ".join("*" + e for e in importers.STITCH_TYPES))
 
@@ -482,6 +484,8 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.project_page)
         self.moodboard_page = MoodBoardPage(self)
         self.stack.addWidget(self.moodboard_page)
+        self.pattern_page = PatternPage(self)
+        self.stack.addWidget(self.pattern_page)
         self.setCentralWidget(self.stack)
         from .studio import Studio
         self.studio = Studio(self)
@@ -554,6 +558,18 @@ class MainWindow(QMainWindow):
         self.project_page.reload(self.project)
         self.stack.setCurrentWidget(self.project_page)
 
+    def go_home_now(self):
+        self.stack.setCurrentWidget(self.start_page)
+
+    def open_pattern(self, path=None, pat=None):
+        """Show the sewing patterns workspace with a pattern file, or a new pattern."""
+        if self.stack.currentWidget() is self.work and not self.maybe_save():
+            return
+        if path:
+            self.project = project.project_of(path) or self.project
+        self.pattern_page.open(path, pat)
+        self.stack.setCurrentWidget(self.pattern_page)
+
     def open_moodboard(self, project_path=None):
         """Show the mood board of a project (the current one if none is given)."""
         path = project_path or self.project
@@ -573,6 +589,18 @@ class MainWindow(QMainWindow):
         if not self.maybe_save():
             return
         self.dirty = False
+        if kind == "sew":
+            from .. import sewing
+            names = {os.path.basename(f).lower() for f in project.patterns(proj)}
+            n = 1
+            while ("pattern %d.hmp" % n) in names:
+                n += 1
+            path = os.path.join(proj, "Designs", "Pattern %d.hmp" % n)
+            pat = sewing.new_pattern("Pattern %d" % n)
+            sewing.save_pattern(path, pat)
+            self.project = proj
+            self.open_pattern(path)
+            return
         self.start(kind)
         if self.stack.currentWidget() is not self.work:
             return                      # the person cancelled the start dialog
@@ -604,6 +632,8 @@ class MainWindow(QMainWindow):
             self.new_design(Design(name="New embroidery", hoop=dlg.hoop(), fabric=dlg.fabric()), "embroider")
         elif key == "draw":
             self.new_design(Design(name="New drawing", hoop="8x8", kind="draw"), "draw")
+        elif key == "sew":
+            self.open_pattern()
         elif key == "leather":
             self.new_design(Design(name="New stamp", hoop=hoops.DEFAULT_PLATE, kind="leather",
                                    relief=dict(relief.DEFAULTS)), "leather")
@@ -1463,6 +1493,9 @@ class MainWindow(QMainWindow):
     def open_path(self, path):
         ext = os.path.splitext(path)[1].lower()
         try:
+            if ext == ".hmp":
+                self.open_pattern(path)
+                return
             if ext == ".hmk":
                 d = Design.load(path)
                 self.project = project.project_of(path) or self.project

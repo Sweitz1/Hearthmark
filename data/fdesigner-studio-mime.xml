@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-hearthmark">
+    <comment>Fdesigner Studio design</comment>
+    <glob pattern="*.hmk"/>
+    <icon name="fdesigner-studio"/>
+  </mime-type>
+  <mime-type type="application/x-fdesigner-pattern">
+    <comment>Fdesigner Studio sewing pattern</comment>
+    <glob pattern="*.hmp"/>
+    <icon name="fdesigner-studio"/>
+  </mime-type>
+</mime-info>

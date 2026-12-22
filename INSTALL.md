@@ -1,4 +1,8 @@
-# Installing Hearthmark
+# Installing Fdesigner Studio
+
+Fdesigner Studio was called Hearthmark before version 0.14. Installing it replaces the
+hearthmark package; your files and the `~/Hearthmark` folder keep working, and the old
+`hearthmark` command still works too.
 
 These steps are for **Raspberry Pi OS 64-bit (Debian 13 "trixie")** and **Ubuntu 25.04 or newer**.
 Do them one at a time. Each step says what you should see.
@@ -17,7 +21,7 @@ sudo apt update && sudo apt install -y git python3-pyside6.qtwidgets python3-sha
 You should see lines scrolling past, ending without the word `E:` (an error). It can take a few
 minutes on a Pi.
 
-## Step 2: Download Hearthmark
+## Step 2: Download Fdesigner Studio
 
 ```
 cd ~ && git clone https://github.com/Sweitz1/hearthmark.git
@@ -33,20 +37,22 @@ the ZIP from the GitHub page instead and unzip it into your home folder.
 cd ~/hearthmark && ./build.sh
 ```
 
-You should see a line ending in `hearthmark_0.13.0_all.deb`.
+You should see a line ending in `fdesigner-studio_0.14.0_all.deb`.
 
 ## Step 4: Install it
 
 ```
-sudo apt install -y ./dist/hearthmark_0.13.0_all.deb
+sudo apt install -y ./dist/fdesigner-studio_0.14.0_all.deb
 ```
 
-You should see `Setting up hearthmark (0.13.0) ...`.
+You should see `Setting up fdesigner-studio (0.14.0) ...`. If you had Hearthmark, apt first says
+`The following packages will be REMOVED: hearthmark`. That is expected: only the old program goes,
+your files stay.
 
 ## Step 5: Check it
 
 ```
-hearthmark doctor
+fdesigner doctor
 ```
 
 Every line should start with `OK`, and the last line should say `All good.`
@@ -54,17 +60,18 @@ Every line should start with `OK`, and the last line should say `All good.`
 ## Step 6 (optional): Add the extras and the AI
 
 ```
-hearthmark setup
+fdesigner setup
 ```
 
 It suggests Light or Full for your card, lists what it will add with sizes, and asks. Type `yes`
 to go ahead; apt asks for your password. If Tax Suite is on the same Pi, its AI model is reused.
-Lines starting with `--` in `hearthmark doctor` are optional extras that are not installed.
+Lines starting with `--` in `fdesigner doctor` are optional extras that are not installed.
 
 ## Step 7: Open it
 
-Open the applications menu and choose **Graphics > Hearthmark**, or type `hearthmark` in the
-Terminal. Your designs are kept in the `Hearthmark` folder in your home folder.
+Open the applications menu and choose **Graphics > Fdesigner Studio**, or type `fdesigner` in the
+Terminal. Your designs are kept in the `Fdesigner` folder in your home folder (or in `Hearthmark`, if
+you had it before).
 
 To try the samples: on the start screen, press **Open a sample design**.
 
@@ -80,25 +87,25 @@ Do Steps 1 to 5 on the PC first. Then:
    If it says `command not found`, run `sudo ubuntu-drivers install`, restart the PC, and try again.
 2. Set up the Studio edition (about 29 GB; it shows every part and its size, then asks):
    ```
-   hearthmark setup --edition studio
+   fdesigner setup --edition studio
    ```
    The materials download can take hours. If it stops, run the same command again; it carries on.
 3. Optional, to let the Pi use this PC's AI:
    ```
-   hearthmark share-ai
+   fdesigner share-ai
    ```
-   It ends with a line like `On the Pi, run: hearthmark use-ai 192.168.1.20`. Run that on the Pi.
+   It ends with a line like `On the Pi, run: fdesigner use-ai 192.168.1.20`. Run that on the Pi.
 
 ## Updating later
 
 ```
-cd ~/hearthmark && git pull && ./build.sh && sudo apt install -y ./dist/hearthmark_*_all.deb
+cd ~/hearthmark && git pull && ./build.sh && sudo apt install -y ./dist/fdesigner-studio_*_all.deb
 ```
 
 ## Removing it
 
 ```
-sudo apt remove hearthmark
+sudo apt remove fdesigner-studio
 ```
 
-Your designs in `~/Hearthmark` are kept.
+Your designs in `~/Fdesigner` (or `~/Hearthmark`) are kept.

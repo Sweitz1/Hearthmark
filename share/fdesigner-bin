@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher installed as /usr/bin/fdesigner (and /usr/bin/hearthmark, the name before 0.14)
+exec python3 -I -c 'import sys; sys.path.insert(0, "/usr/lib/fdesigner-studio"); from hearthmark.cli import main; sys.exit(main())' "$@"

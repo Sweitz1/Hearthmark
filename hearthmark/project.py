@@ -1,6 +1,6 @@
 """Projects: one folder per job, with its designs, pictures and everything made from them.
 
-    ~/Hearthmark/Projects/<name>/
+    ~/Fdesigner/Projects/<name>/
         project.json        name, notes, machine format
         Designs/*.hmk
         Pictures/           pictures and drawings used by the designs
@@ -20,7 +20,7 @@ PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".web
 
 
 def projects_folder():
-    p = os.path.expanduser("~/Hearthmark/Projects")
+    p = __import__("hearthmark.paths", fromlist=["x"]).sub("Projects")
     os.makedirs(p, exist_ok=True)
     return p
 
@@ -300,7 +300,7 @@ def _side_by_side(a, b):
 
 
 def _write_report(run, items):
-    lines = ["Hearthmark: Make everything", datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), ""]
+    lines = ["Fdesigner Studio: Make everything", datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), ""]
     for it in items:
         lines.append("%s (%s)" % (it.name, KIND_NAMES.get(it.kind, it.kind)))
         if it.error:

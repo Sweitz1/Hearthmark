@@ -94,7 +94,7 @@ class Embroidery:
 
 
 def embroidery_from_design(path, placement="hem", stabilizer="cutaway"):
-    """Stitch count, thread used and size from a Hearthmark embroidery design (.hmk)."""
+    """Stitch count, thread used and size from a Fdesigner Studio embroidery design (.hmk)."""
     import os
     from . import stitches
     from .model import Design
@@ -197,7 +197,7 @@ class Segment:
 
 
 class Body:
-    """A mannequin with a skeleton, sized from Hearthmark's measurements (millimetres)."""
+    """A mannequin with a skeleton, sized from Fdesigner Studio's measurements (millimetres)."""
 
     def __init__(self, m):
         mm = {k: v / 1000.0 for k, v in m.items()}
@@ -1077,7 +1077,7 @@ def render_image(sim=None, body=None, cam=None, w=640, h=720, background="#f4f1e
 
 def obj_text(sim, body=None):
     """The moment as a 3D model (OBJ, metres, z up) for Blender or other 3D programs."""
-    lines = ["# Hearthmark garment in motion", "o garment"]
+    lines = ["# Fdesigner Studio garment in motion", "o garment"]
     for p in sim.c.x:
         lines.append("v %.5f %.5f %.5f" % tuple(p))
     for a, b, c in sim.c.tris:

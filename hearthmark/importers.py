@@ -323,7 +323,7 @@ def load_stitch_file(path):
     import pyembroidery
     pattern = pyembroidery.read(path)
     if pattern is None:
-        raise ValueError("Hearthmark could not read this embroidery file.")
+        raise ValueError("Fdesigner Studio could not read this embroidery file.")
     blocks = []
     for block, thread in pattern.get_as_colorblocks():
         segs, cur = [], []
@@ -348,7 +348,7 @@ def load_any(path, **kw):
         return load_svg(path)
     if ext in IMAGE_TYPES:
         return trace_image(path, **kw)
-    raise ValueError("Hearthmark can't open %s files as artwork yet." % ext)
+    raise ValueError("Fdesigner Studio can't open %s files as artwork yet." % ext)
 
 
 def text_shapes(text, font_family="Serif", height_mm=30.0, color="#1b2a4a", bold=False, italic=False):

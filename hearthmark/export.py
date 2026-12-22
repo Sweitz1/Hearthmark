@@ -77,7 +77,7 @@ def thread_sheet_pdf(plan, design, path):
     c.drawString(m, y, design.name)
     y -= 18
     c.setFont("Helvetica", 9)
-    c.drawString(m, y, "Hearthmark %s  ·  %s" % (__version__, datetime.date.today().isoformat()))
+    c.drawString(m, y, "Fdesigner Studio %s  ·  %s" % (__version__, datetime.date.today().isoformat()))
     y -= 22
     b = plan.bounds()
     size = "%.0f x %.0f mm (%.2f x %.2f in)" % ((b[2] - b[0]), (b[3] - b[1]), (b[2] - b[0]) / 25.4,

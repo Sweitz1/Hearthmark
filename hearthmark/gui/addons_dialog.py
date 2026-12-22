@@ -36,7 +36,7 @@ class AddonsDialog(QDialog):
         lines += ["", stack.compare_text()]
         box.setPlainText("\n".join(lines))
         lay.addWidget(box, 1)
-        how = QLabel("To add them, open a terminal and run <b>hearthmark setup</b>. It shows what it will add and "
+        how = QLabel("To add them, open a terminal and run <b>fdesigner setup</b>. It shows what it will add and "
                      "its size, asks, then installs (apt asks for your password). The AI model is shared with "
                      "Tax Suite, never downloaded twice.")
         how.setWordWrap(True)
@@ -50,13 +50,13 @@ class AddonsDialog(QDialog):
         use.clicked.connect(self.use_pc)
         pc.addWidget(use)
         lay.addLayout(pc)
-        self.pc_note = QLabel("On the PC, run hearthmark share-ai first.")
+        self.pc_note = QLabel("On the PC, run fdesigner share-ai first.")
         self.pc_note.setWordWrap(True)
         lay.addWidget(self.pc_note)
         row = QHBoxLayout()
         row.addStretch(1)
         cp = QPushButton("Copy the setup command")
-        cp.clicked.connect(lambda: QGuiApplication.clipboard().setText("hearthmark setup"))
+        cp.clicked.connect(lambda: QGuiApplication.clipboard().setText("fdesigner setup"))
         row.addWidget(cp)
         ok = QPushButton("Close")
         ok.setObjectName("primary")

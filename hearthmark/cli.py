@@ -78,7 +78,8 @@ def cmd_relief(a):
 
 
 def cmd_samples(a):
-    dest = os.path.expanduser(a.folder)
+    from . import paths
+    dest = os.path.expanduser(a.folder) if a.folder else paths.sub("Samples")
     os.makedirs(dest, exist_ok=True)
     src = _data_dir("samples")
     n = 0
@@ -99,7 +100,7 @@ def cmd_doctor(a):
         ok = ok and good
         print("%-4s %s%s" % ("OK" if good else "FIX", label, ("  (" + detail + ")") if detail else ""))
 
-    line(True, "Hearthmark %s" % __version__, "Python %s on %s" % (platform.python_version(), platform.machine()))
+    line(True, "Fdesigner Studio %s" % __version__, "Python %s on %s" % (platform.python_version(), platform.machine()))
     for mod, pkg in (("shapely", "python3-shapely"), ("PIL", "python3-pil"), ("reportlab", "python3-reportlab"),
                      ("numpy", "python3-numpy"), ("PySide6.QtWidgets", "python3-pyside6.qtwidgets"),
                      ("pyembroidery", "bundled"), ("svgelements", "bundled")):
@@ -108,8 +109,9 @@ def cmd_doctor(a):
             line(True, mod)
         except Exception as e:  # noqa: BLE001
             line(False, mod, "install %s: %s" % (pkg, e))
-    for folder in ("~/Hearthmark", "~/Hearthmark/Designs", "~/Hearthmark/Exports"):
-        p = os.path.expanduser(folder)
+    from . import paths
+    for p in (paths.home(), paths.sub("Designs"), paths.sub("Exports")):
+        folder = p.replace(os.path.expanduser("~"), "~", 1)
         line(os.path.isdir(p) or not os.path.exists(p), folder, "will be created on first start" if not os.path.exists(p) else "")
     from . import export, stack
     usb = export.usb_folders()
@@ -156,17 +158,17 @@ def cmd_sizes(a):
 
 def _data_dir(name):
     here = os.path.dirname(os.path.abspath(__file__))
-    for base in (os.path.join(os.path.dirname(here), "data"), "/usr/share/hearthmark"):
+    for base in (os.path.join(os.path.dirname(here), "data"), "/usr/share/fdesigner-studio", "/usr/share/hearthmark"):
         p = os.path.join(base, name)
         if os.path.isdir(p):
             return p
-    raise SystemExit("Hearthmark's %s folder is missing. Reinstall Hearthmark." % name)
+    raise SystemExit("Fdesigner Studio's %s folder is missing. Reinstall Fdesigner Studio." % name)
 
 
 def main(argv=None):
     from . import fabrics, hoops
-    p = argparse.ArgumentParser(prog="hearthmark", description="Hearthmark design studio. Run with no options to open the window.")
-    p.add_argument("--version", action="version", version="Hearthmark %s" % __version__)
+    p = argparse.ArgumentParser(prog="fdesigner", description="Fdesigner Studio design studio. Run with no options to open the window.")
+    p.add_argument("--version", action="version", version="Fdesigner Studio %s" % __version__)
     sub = p.add_subparsers(dest="cmd")
     s = sub.add_parser("stitch", help="Make a machine embroidery file from an SVG, a picture or a .hmk design")
     s.add_argument("input")
@@ -194,9 +196,9 @@ def main(argv=None):
     r.add_argument("--step", type=float, default=0.25, help="mesh detail, mm (default 0.25)")
     r.set_defaults(func=cmd_relief)
     sm = sub.add_parser("samples", help="Copy the sample designs to a folder")
-    sm.add_argument("folder", nargs="?", default="~/Hearthmark/Samples")
+    sm.add_argument("folder", nargs="?", default=None)
     sm.set_defaults(func=cmd_samples)
-    dr = sub.add_parser("doctor", help="Check that Hearthmark is installed correctly")
+    dr = sub.add_parser("doctor", help="Check that Fdesigner Studio is installed correctly")
     dr.set_defaults(func=cmd_doctor)
     su = sub.add_parser("setup", help="Add the free programs and the local AI model for your edition (asks first)")
     su.add_argument("--edition", choices=["light", "full", "studio"])
@@ -211,7 +213,7 @@ def main(argv=None):
     sh.add_argument("--stop", action="store_true", help="make it private again")
     sh.add_argument("--yes", action="store_true")
     sh.set_defaults(func=cmd_share_ai)
-    sz = sub.add_parser("sizes", help="Space used by Hearthmark and Tax Suite, alone and together")
+    sz = sub.add_parser("sizes", help="Space used by Fdesigner Studio and Tax Suite, alone and together")
     sz.set_defaults(func=cmd_sizes)
     o = sub.add_parser("open", help="Open the window, optionally with a file")
     o.add_argument("file", nargs="?")

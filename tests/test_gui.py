@@ -257,7 +257,7 @@ def test_pattern_assistant_and_addons(tmp_path, monkeypatch):
     while pg._pending and time.time() - t < 10:
         app.processEvents()
         time.sleep(0.05)
-    assert pg.do_btn.isVisible() or len(pg._steps) == 4
+    assert pg.do_btn.isVisible() or len(pg._steps) == 4, pg.answer.text()
     assert [s.action for _cb, s in pg._steps] == ["option", "fabric", "hem", "move"]
     pg.do_steps()
     assert abs(pg.pat["options"]["flare"] - 120) < 0.5

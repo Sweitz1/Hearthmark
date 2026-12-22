@@ -191,7 +191,7 @@ def apply(design, step, selected_ids=()):
         n = 0
         for s in sel:
             if s.is_area:
-                s.material = {"key": key, "name": a["name"], "credit": "", "license": "Made by Hearthmark (GPL-3.0)"}
+                s.material = {"key": key, "name": a["name"], "credit": "", "license": "Made by Fdesigner Studio (GPL-3.0)"}
                 s.pattern = None
                 n += 1
         return "Filled %d shapes with %s." % (n, a["name"].lower()), None
@@ -246,7 +246,7 @@ ACTIONS = {
 
 
 def ai_url():
-    """Where the local AI is: this computer, or the PC chosen with `hearthmark use-ai`."""
+    """Where the local AI is: this computer, or the PC chosen with `fdesigner use-ai`."""
     from . import stack
     return stack.ai_url()
 
@@ -277,7 +277,7 @@ def pick_model(models, wanted=None):
 
 def _system_prompt(mode):
     from . import materials
-    lines = ["You turn a home designer's request into steps for the Hearthmark design studio.",
+    lines = ["You turn a home designer's request into steps for the Fdesigner Studio design studio.",
              "The current workspace is: %s." % {"embroider": "embroidery", "leather": "leather stamp or plate",
                                                 "draw": "drawing"}.get(mode, mode),
              "Answer ONLY with JSON: {\"steps\": [{\"action\": ..., \"args\": {...}}]}.",
@@ -292,7 +292,7 @@ def _system_prompt(mode):
 
 
 def describe(action, args, mode="embroider"):
-    """The sentence the person reads for a step, built by Hearthmark itself (never by the AI)."""
+    """The sentence the person reads for a step, built by Fdesigner Studio itself (never by the AI)."""
     from . import materials, parts
     if action == "part":
         label = next((lbl for k, lbl, *_ in parts.PARTS if k == args.get("key")), args.get("key"))

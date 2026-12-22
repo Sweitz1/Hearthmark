@@ -1,4 +1,4 @@
-"""The Hearthmark window: start screen and workspace."""
+"""The Fdesigner Studio window: start screen and workspace."""
 import json
 import os
 import sys
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 from shapely import affinity
 
-from .. import __version__, checks, colors, export, fabrics, hoops, importers, project, relief, render, stitches
+from .. import __version__, checks, colors, export, fabrics, hoops, importers, project, relief, render, sewing, stitches
 from ..model import Design, Shape, encode_underlay
 from . import dialogs
 from .canvas import Canvas
@@ -35,14 +35,14 @@ CARDS = [
 
 STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only")]
 
-OPEN_FILTER = ("Everything Hearthmark opens (*.hmk *.hmp *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
-               "Hearthmark designs (*.hmk);;Sewing patterns (*.hmp);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
+OPEN_FILTER = ("Everything Fdesigner Studio opens (*.hmk *.hmp *.json *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
+               "Fdesigner Studio designs (*.hmk);;Sewing patterns (*.hmp);;GarmentCode patterns (*.json);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
                "Embroidery files (%s)") % (" ".join("*" + e for e in importers.STITCH_TYPES),
                                             " ".join("*" + e for e in importers.STITCH_TYPES))
 
 
 def home_folder(*parts):
-    p = os.path.join(os.path.expanduser("~/Hearthmark"), *parts)
+    p = __import__("hearthmark.paths", fromlist=["x"]).sub(*parts)
     os.makedirs(p, exist_ok=True)
     return p
 
@@ -74,7 +74,7 @@ class StartPage(QWidget):
         t = QLabel("What would you like to make?")
         t.setObjectName("title")
         lay.addWidget(t)
-        sub = QLabel("Hearthmark %s  ·  pick a card to begin" % __version__)
+        sub = QLabel("Fdesigner Studio %s  ·  fashion designer engineering studio suite  ·  pick a card to begin" % __version__)
         sub.setObjectName("subtitle")
         lay.addWidget(sub)
         grid = QGridLayout()
@@ -464,7 +464,7 @@ class Workspace(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Hearthmark")
+        self.setWindowTitle("Fdesigner Studio")
         self.design = Design()
         self.plan = None
         self.locked_plan = False       # True when showing a stitch file opened from disk
@@ -796,7 +796,7 @@ class MainWindow(QMainWindow):
             w.send_machine.setEnabled(bool(d.shapes) or self.locked_plan)
             w.make_btn.setEnabled(bool(d.shapes))
         self.selection_changed(w.canvas.selected_ids())
-        title = "%s%s - Hearthmark" % ("*" if self.dirty else "", d.name)
+        title = "%s%s - Fdesigner Studio" % ("*" if self.dirty else "", d.name)
         self.setWindowTitle(title)
         self.studio.refresh()
 
@@ -886,7 +886,7 @@ class MainWindow(QMainWindow):
                 shapes = importers.trace_image(path, max_colors=limit, width_mm=min(hw, hh) * 0.8)
         except Exception as e:  # noqa: BLE001
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Could not add it", "Hearthmark could not read this file.\n\n%s" % e)
+            QMessageBox.warning(self, "Could not add it", "Fdesigner Studio could not read this file.\n\n%s" % e)
             return
         QApplication.restoreOverrideCursor()
         self.add_shapes(shapes, "Add artwork", fit=True)
@@ -909,7 +909,7 @@ class MainWindow(QMainWindow):
             data, key, size = encode_underlay(img)
         except Exception as e:  # noqa: BLE001
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Could not open the picture", "Hearthmark could not read this picture.\n\n%s" % e)
+            QMessageBox.warning(self, "Could not open the picture", "Fdesigner Studio could not read this picture.\n\n%s" % e)
             return
         QApplication.restoreOverrideCursor()
         self.images[key] = data
@@ -1137,7 +1137,7 @@ class MainWindow(QMainWindow):
                 t.stop()
                 self.statusBar().showMessage("Printing over USB: %s" % (job.error or "finished."), 0)
             else:
-                self.statusBar().showMessage("Printing over USB: %d%% sent. Keep Hearthmark open." %
+                self.statusBar().showMessage("Printing over USB: %d%% sent. Keep Fdesigner Studio open." %
                                              (job.progress() * 100), 0)
         t.timeout.connect(tick)
         t.start(2000)
@@ -1509,6 +1509,18 @@ class MainWindow(QMainWindow):
             if ext == ".hmp":
                 self.open_pattern(path)
                 return
+            if ext == ".json":                          # a GarmentCode sewing pattern
+                from .. import garmentcode
+                pat = garmentcode.import_file(path)
+                folder = os.path.join(self.project, "Designs") if self.project else os.path.dirname(path)
+                dest = os.path.join(folder, sewing._safe(pat["name"]) + ".hmp")
+                k = 2
+                while os.path.exists(dest):
+                    dest = os.path.join(folder, "%s %d.hmp" % (sewing._safe(pat["name"]), k))
+                    k += 1
+                sewing.save_pattern(dest, pat)
+                self.open_pattern(dest)
+                return
             if ext == ".hmk":
                 d = Design.load(path)
                 self.project = project.project_of(path) or self.project
@@ -1563,7 +1575,7 @@ class MainWindow(QMainWindow):
                 self.dirty = False
                 self.refresh()
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "Could not open", "Hearthmark could not open this file.\n\n%s" % e)
+            QMessageBox.warning(self, "Could not open", "Fdesigner Studio could not open this file.\n\n%s" % e)
 
     def save(self):
         if not self.path:
@@ -1582,7 +1594,7 @@ class MainWindow(QMainWindow):
     def save_as(self):
         folder = os.path.join(self.project, "Designs") if self.project else home_folder("Designs")
         path, _ = QFileDialog.getSaveFileName(self, "Save design", os.path.join(folder, self.design.name + ".hmk"),
-                                              "Hearthmark design (*.hmk)")
+                                              "Fdesigner Studio design (*.hmk)")
         if not path:
             return False
         if not path.lower().endswith(".hmk"):
@@ -1611,7 +1623,8 @@ def run(path=None):
     app.setOrganizationName("Hearthmark")
     app.setApplicationName("Hearthmark")
     app.setApplicationVersion(__version__)
-    app.setDesktopFileName("hearthmark")
+    app.setApplicationDisplayName("Fdesigner Studio")
+    app.setDesktopFileName("fdesigner-studio")
     app.setStyleSheet(STYLE)
     icon = "/usr/share/icons/hicolor/scalable/apps/hearthmark.svg"
     if os.path.exists(icon):

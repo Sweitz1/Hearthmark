@@ -4,7 +4,7 @@ A pattern is a small recipe (a family, a seed number and a few settings). The
 same recipe always draws the same pattern, at any size, and it always tiles
 without a seam. "More like this" makes children with small random changes, so
 you can keep picking the one you like best. Favorites are kept in pattern books
-(plain JSON files in ~/Hearthmark/Pattern books).
+(plain JSON files in ~/Fdesigner/Pattern books).
 
 Every pattern gives two pictures: color, and height (light = raised), so the
 same pattern can fill a shape, become embroidery areas, or later emboss leather.
@@ -99,7 +99,7 @@ def from_code(text):
     raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
     r = json.loads(raw)
     if r.get("family") not in FAMILIES:
-        raise ValueError("Not a Hearthmark pattern code.")
+        raise ValueError("Not a Fdesigner Studio pattern code.")
     return r
 
 
@@ -283,7 +283,7 @@ STARTER = [
 
 
 def books_folder():
-    p = os.path.expanduser("~/Hearthmark/Pattern books")
+    p = __import__("hearthmark.paths", fromlist=["x"]).sub("Pattern books")
     os.makedirs(p, exist_ok=True)
     starter = os.path.join(p, "Starter patterns.json")
     if not os.path.exists(starter):

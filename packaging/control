@@ -1,18 +1,22 @@
-Package: hearthmark
+Package: fdesigner-studio
 Version: @VERSION@
 Section: graphics
 Priority: optional
 Architecture: all
-Maintainer: Hearthmark project <noreply@users.noreply.github.com>
+Maintainer: Fdesigner Studio project <noreply@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-shapely, python3-numpy, python3-pil, python3-reportlab
 Recommends: fonts-dejavu-core, prusa-slicer, python3-serial, cups-client, ffmpeg
+Provides: hearthmark
+Replaces: hearthmark (<< 0.14.0)
+Conflicts: hearthmark (<< 0.14.0)
 Homepage: https://github.com/Sweitz1/hearthmark
-Description: home artisan design studio (embroidery first)
- Hearthmark is a design studio for home artisans. Version 0.1 turns drawings,
- pictures and lettering into machine embroidery for 8-needle machines, with
- fabric presets (velvet, satin, wool, cotton, denim, leather), a needle board,
- a plain-words check list, a stitch player, and export to DST, PES, JEF, EXP,
- VP3, XXX and U01 plus a printable thread sheet.
+Description: fashion designer engineering studio suite
+ Fdesigner Studio (called Hearthmark before 0.14) is a home fashion design
+ studio for Linux: clothing and sewing patterns drafted to your measurements
+ or graded sizes, printed full size, tiled or sent to a plotter; 3D body-scan
+ measuring; garments that move on an animated body with fabric weights, hem
+ weights and embroidery; machine embroidery for 8-needle machines; leather
+ stamps and plates; 3D-printed tools; mood boards and a materials library.
  .
- Leather embossing, 3D-printed tools and casting patterns are planned for
- later versions.
+ The command is "fdesigner" ("hearthmark" still works). Files from Hearthmark
+ (.hmk, .hmp) and the ~/Hearthmark folder keep working.

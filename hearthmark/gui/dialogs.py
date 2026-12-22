@@ -132,8 +132,8 @@ class ExportDialog(QDialog):
         self.where = QComboBox()
         for usb in export.usb_folders():
             self.where.addItem("USB stick: %s" % os.path.basename(usb), usb)
-        exports = os.path.expanduser("~/Hearthmark/Exports")
-        self.where.addItem("Hearthmark Exports folder (%s)" % exports, exports)
+        exports = __import__("hearthmark.paths", fromlist=["x"]).sub("Exports")
+        self.where.addItem("Fdesigner Studio Exports folder (%s)" % exports, exports)
         self.where.addItem("Choose another folder...", "")
         self.where.activated.connect(self._choose)
         lay.addWidget(self.where)
@@ -164,7 +164,7 @@ class ExportDialog(QDialog):
     def target(self):
         key = self.machines.currentItem().data(Qt.UserRole)
         ext = dict((k, e) for k, label, e in export.MACHINES)[key]
-        folder = self.where.currentData() or os.path.expanduser("~/Hearthmark/Exports")
+        folder = self.where.currentData() or __import__("hearthmark.paths", fromlist=["x"]).sub("Exports")
         name = "".join(c for c in self.name.text().strip() if c not in '/\\:*?"<>|') or "design"
         QSettings().setValue("machine", key)
         return os.path.join(folder, name + ext)
@@ -283,7 +283,7 @@ class PictureDialog(QDialog):
         left.addStretch(1)
         lay.addLayout(left)
         right = QVBoxLayout()
-        t = QLabel("What should Hearthmark do with it?")
+        t = QLabel("What should Fdesigner Studio do with it?")
         t.setObjectName("title")
         right.addWidget(t)
         self.mode = QButtonGroup(self)
@@ -409,7 +409,7 @@ def choose_picture_size(parent):
 
 
 HELP = """
-<h2>Hearthmark in five steps</h2>
+<h2>Fdesigner Studio in five steps</h2>
 <ol>
 <li><b>Embroider it</b> on the start screen. Pick your hoop and fabric.</li>
 <li><b>Add artwork</b>: a picture (it is traced to 8 colors or fewer), an SVG drawing,
@@ -462,23 +462,23 @@ basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
 <h3>Ask the sewing assistant</h3>
 <p>On a sewing pattern, type a question (<i>How much ease for velvet?</i>) or a request
 (<i>A-line, 12 cm flare in chiffon, add a 15 g per metre hem chain, show me a twirl</i>). Questions
-are answered from Hearthmark's sewing notes, or by the local AI when it is installed. Requests become
+are answered from Fdesigner Studio's sewing notes, or by the local AI when it is installed. Requests become
 a list of steps; untick any you don't want and press <b>Do it</b>. Nothing changes before that.</p>
 <h3>Add-ons and AI</h3>
 <p>The <b>Add-ons and AI</b> button shows your edition (Light or Full), what is installed, and the
-space used next to Tax Suite. To add the extras, run <b>hearthmark setup</b> in a terminal: it lists
+space used next to Tax Suite. To add the extras, run <b>fdesigner setup</b> in a terminal: it lists
 everything with sizes and asks first. The AI model is the same one Tax Suite uses, so it is never
 downloaded twice.</p>
 <p><b>Studio</b> is the edition for a PC with an NVIDIA graphics card: a bigger AI, 250 materials at 4K
 and 2K, Krita, MeshLab and OpenSCAD, and more body-scan formats (GLB, glTF, 3MF). The PC can lend its AI
-to the Pi: run <b>hearthmark share-ai</b> on the PC, then type the PC's address under
+to the Pi: run <b>fdesigner share-ai</b> on the PC, then type the PC's address under
 <b>AI on another computer</b> on the Pi and press <b>Test and use</b>.</p>
 <h3>See it move</h3>
 <p>In a sewing pattern, <b>See it move</b> puts the garment on a body built from the same measurements
 and animates it: stand, walk, turn round, twirl or sway (drapes: still air, breeze, an open window).
 Drag the picture to walk round it. Choose the <b>fabric</b> and its weight in g/m² (ounces per square
 yard are shown too), a <b>hem weight</b> (a hem chain in grams per metre, or small weights in grams each
-at a spacing), and <b>embroidery</b> from the project: Hearthmark counts its stitches and thread, adds
+at a spacing), and <b>embroidery</b> from the project: Fdesigner Studio counts its stitches and thread, adds
 the thread and the stabilizer that stays in, makes the embroidered area stiffer and draws it in a
 little, as real stitching does. Tick <b>Compare side by side</b> to see a second hem weight (or no
 embroidery) next to it, with the garment's weight, how far the hem flares and how much it flutters.
@@ -514,7 +514,7 @@ Scroll the mouse wheel to zoom.</p>
 <h3>Before stitching good fabric</h3>
 <p>Always stitch a test on a scrap of the same fabric. On velvet, use water-soluble topping
 on top and cut-away stabilizer underneath.</p>
-<p>Hearthmark is free software under the GNU GPL version 3, provided with no warranty.</p>
+<p>Fdesigner Studio is free software under the GNU GPL version 3, provided with no warranty.</p>
 """
 
 

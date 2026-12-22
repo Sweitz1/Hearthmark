@@ -6,7 +6,7 @@ A .hmk file is a ZIP archive holding:
   preview.png     a small picture of the design, when one was made
   history/*.json  earlier saves of design.json (newest 20 kept)
 
-Everything inside is plain JSON or PNG, so a design can be read without Hearthmark.
+Everything inside is plain JSON or PNG, so a design can be read without Fdesigner Studio.
 """
 import datetime
 import io
@@ -200,7 +200,7 @@ class Design:
         history = list(self.history)
         if history and history[-1] == text:
             history = history[:-1]
-        manifest = {"format": FORMAT, "format_version": FORMAT_VERSION, "app": "Hearthmark",
+        manifest = {"format": FORMAT, "format_version": FORMAT_VERSION, "app": "Fdesigner Studio",
                     "app_version": __version__,
                     "saved": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
         tmp = str(path) + ".saving"
@@ -226,9 +226,9 @@ class Design:
         with zipfile.ZipFile(path) as z:
             manifest = json.loads(z.read("manifest.json"))
             if manifest.get("format") != FORMAT:
-                raise ValueError("This is not a Hearthmark design file.")
+                raise ValueError("This is not a Fdesigner Studio design file.")
             if int(manifest.get("format_version", 1)) > FORMAT_VERSION:
-                raise ValueError("This design was saved by a newer Hearthmark. Please update Hearthmark.")
+                raise ValueError("This design was saved by a newer Fdesigner Studio. Please update Fdesigner Studio.")
             text = z.read("design.json").decode("utf-8")
             d = cls.from_json(json.loads(text))
             for n in ("underlay.jpg", "underlay.png"):

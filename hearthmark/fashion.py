@@ -1,10 +1,10 @@
-"""Fashion and sewing skills for Hearthmark's assistant.
+"""Fashion and sewing skills for Fdesigner Studio's assistant.
 
 No model trained for fashion or pattern making runs on a Raspberry Pi today (the research models,
 such as AIpparel and ChatGarment, are 7-billion-parameter vision models that need a PC with a large
 graphics card). So the assistant uses the general model already on the Pi through Ollama, shared with
-Tax Suite, and gives it Hearthmark's own sewing knowledge and a short list of safe actions on the
-pattern. The AI only picks actions; Hearthmark checks every number and writes each step itself.
+Tax Suite, and gives it Fdesigner Studio's own sewing knowledge and a short list of safe actions on the
+pattern. The AI only picks actions; Fdesigner Studio checks every number and writes each step itself.
 Without Ollama, the same knowledge answers from keywords and simple requests still work.
 """
 import json
@@ -56,14 +56,14 @@ KNOWLEDGE = [
     ("Full bust adjustment", "full bust adjustment fba bust bigger cup",
      "If the bust is more than about 5 cm (2 in) bigger than the high bust, make a full bust adjustment: slash "
      "the front from the waist through the bust point to the armhole and spread it, which adds width and length "
-     "over the bust and makes the side dart deeper. In Hearthmark, a made-to-measure pattern from a person's "
+     "over the bust and makes the side dart deeper. In Fdesigner Studio, a made-to-measure pattern from a person's "
      "measurements already includes it."),
     ("Sway back", "sway back swayback pooling back waist",
      "Fabric pooling above the back waist means a sway back: fold out a wedge across the back at the waist, "
      "0 at the side seam and 1-2 cm at the centre back, then true the centre back line."),
     ("Lengthen or shorten", "lengthen shorten longer shorter length tall petite",
      "Lengthen or shorten on the lengthen/shorten lines (between bust and waist, between hip and hem, and on "
-     "sleeves above the elbow), not at the hem, so darts and curves stay in place. In Hearthmark just change "
+     "sleeves above the elbow), not at the hem, so darts and curves stay in place. In Fdesigner Studio just change "
      "the length setting or the person's measurements."),
     ("Toile", "toile muslin test garment fitting",
      "Always sew a test garment (toile or muslin) in cheap fabric of similar weight first. Mark the centre front, "
@@ -170,7 +170,7 @@ def clean(raw, pat):
         a = str(s.get("action", "")).lower()
         args = s.get("args") if isinstance(s.get("args"), dict) else {}
         c = None
-        if a == "garment" and args.get("key") in sewing.GARMENTS:
+        if a == "garment" and args.get("key") in sewing.GARMENTS and args.get("key") != "imported":
             c = {"key": args["key"]}
             g = args["key"]
         elif a == "size":
@@ -224,11 +224,11 @@ def _system(pat, facts):
     opts = "; ".join("%s (%s, %s%s)" % (k, l, u, "" if u in ("bool",) else " %g-%g" % (lo, hi))
                      for k, l, d, lo, hi, u in sewing.OPTIONS[g])
     lines = [
-        "You are the sewing and fashion design assistant inside Hearthmark, a home design studio.",
+        "You are the sewing and fashion design assistant inside Fdesigner Studio, a home design studio.",
         "Answer the person's question in plain, friendly words (under 120 words), giving measurements in cm and "
         "inches. Use the sewing notes below; if they do not cover it, say what you are unsure of.",
         "If the person asks for a change to the pattern, also list steps using ONLY these actions:",
-        "- garment: args {key: one of %s}" % ", ".join(sewing.GARMENTS),
+        "- garment: args {key: one of %s}" % ", ".join(k for k in sewing.GARMENTS if k != "imported"),
         "- size: args {size: one of %s}" % ", ".join(sewing.SIZE_CHARTS[pat.get("chart", "women")][1]),
         "- option: args {key, value_mm or value, unit: cm|in|mm}; options for this garment: " + opts,
         "- fabric: args {key: one of %s}" % ", ".join(motion.FABRICS),
@@ -292,7 +292,7 @@ def rule_steps(text, pat):
     raw = []
     if is_question(text) and not re.search(r"\b(make|use|add|change|set|show|switch|give)\b", t):
         return []
-    for key in sewing.GARMENTS:
+    for key in ("bodice", "skirt", "trousers", "drapes"):
         if re.search(r"\b%s\b" % {"bodice": "(top|bodice|blouse)", "skirt": "skirt", "trousers": "(trousers|pants)",
                                    "drapes": "(drapes|curtains?)"}[key], t) and re.search(r"\b(make|change|switch|draft|new)\b", t):
             raw.append({"action": "garment", "args": {"key": key}})
@@ -342,7 +342,7 @@ def answer_without_ai(question, pat):
     elif steps:
         text = "Here are the steps for that."
     else:
-        text = ("I could not find that in Hearthmark's sewing notes. Try words like ease, seam allowance, velvet, "
+        text = ("I could not find that in Fdesigner Studio's sewing notes. Try words like ease, seam allowance, velvet, "
                 "hem weights, stabilizer, fullness, or ask for a change such as \u201cA-line with 10 cm flare in "
                 "chiffon\u201d.")
     return text, steps
@@ -360,7 +360,7 @@ def ask(question, pat, use_ai=True, model=None, url=None):
         except Exception:  # noqa: BLE001
             pass
     a, s = answer_without_ai(question, pat)
-    return a, s, "Hearthmark's sewing notes"
+    return a, s, "Fdesigner Studio's sewing notes"
 
 
 def apply(pat, step):

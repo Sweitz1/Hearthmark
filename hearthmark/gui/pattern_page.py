@@ -311,6 +311,10 @@ class PatternPage(QWidget):
             rb.setProperty("key", key)
             self.garments.addButton(rb)
             gl.addWidget(rb)
+            if key == "imported":                      # shown only for a pattern that came from a file
+                rb.setVisible(False)
+                rb.setEnabled(False)
+                self.imported_rb = rb
         self.garments.buttonClicked.connect(self._garment)
         self.left.addWidget(g)
         g = QGroupBox("Who it is for")
@@ -534,7 +538,7 @@ class PatternPage(QWidget):
         if not self.path:
             folder = os.path.join(self.win.project, "Designs") if self.win.project else os.path.expanduser("~")
             path, _ = QFileDialog.getSaveFileName(self, "Save the pattern", os.path.join(folder, self.pat["name"] + ".hmp"),
-                                                  "Hearthmark sewing pattern (*.hmp)")
+                                                  "Fdesigner Studio sewing pattern (*.hmp)")
             if not path:
                 return
             if not path.endswith(".hmp"):
@@ -550,6 +554,7 @@ class PatternPage(QWidget):
         self.name.setText(p["name"])
         for b in self.garments.buttons():
             b.setChecked(b.property("key") == p["garment"])
+        self.imported_rb.setVisible(p["garment"] == "imported")
         self.chart.setCurrentIndex(max(0, self.chart.findData(p.get("chart", "women"))))
         self._fill_sizes()
         self._fill_people()
@@ -804,7 +809,7 @@ class PatternPage(QWidget):
         if self.win.project:
             stamp = datetime.datetime.now().strftime("%Y-%m-%d %H%M")
             return os.path.join(self.win.project, "Outputs", "%s %s" % (stamp, sewing._safe(self.pat["name"])))
-        return os.path.join(os.path.expanduser("~"), "Hearthmark", "Patterns", sewing._safe(self.pat["name"]))
+        return __import__("hearthmark.paths", fromlist=["x"]).sub("Patterns", sewing._safe(self.pat["name"]))
 
     def make_files(self, quiet=False):
         self._collect()

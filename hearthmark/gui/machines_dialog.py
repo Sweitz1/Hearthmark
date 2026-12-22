@@ -114,7 +114,7 @@ class MachinesDialog(QDialog):
         if self.machines:
             self.list.setCurrentRow(row)
         else:
-            self.help.setText("Add your embroidery machine, 3D printer or plotter, then Hearthmark can send work to it.")
+            self.help.setText("Add your embroidery machine, 3D printer or plotter, then Fdesigner Studio can send work to it.")
 
     def _new(self, kind):
         m = devices.Machine(name="My " + devices.KIND_NAMES[kind].split(" or ")[0], kind=kind,
@@ -203,7 +203,7 @@ class MachinesDialog(QDialog):
         self.profile.setVisible(slices)
         self.profile.parentWidget()
         tips = {
-            "usb": "Hearthmark copies the stitch file to the USB stick that is plugged in. Put the stick in the machine.",
+            "usb": "Fdesigner Studio copies the stitch file to the USB stick that is plugged in. Put the stick in the machine.",
             "folder": "For machines linked to a shared network folder: pick that folder.",
             "octoprint": "Uploads to OctoPrint. Models are sliced first with PrusaSlicer and your printer profile.",
             "moonraker": "For Klipper printers (Mainsail or Fluidd). Models are sliced first with PrusaSlicer "
@@ -215,7 +215,7 @@ class MachinesDialog(QDialog):
             "bambu": "Bambu Lab in LAN mode: uploads a file sliced in Bambu Studio or OrcaSlicer (.gcode.3mf) "
                      "to the printer's card. Start it on the printer.",
             "serial": "A USB cable straight to the printer (Marlin: Creality, Prusa MK3, Anycubic, Artillery...). "
-                      "Sliced with PrusaSlicer, then sent line by line. Keep Hearthmark open while it prints.",
+                      "Sliced with PrusaSlicer, then sent line by line. Keep Fdesigner Studio open while it prints.",
             "slicer": "Opens the model in your slicer (PrusaSlicer, Cura, OrcaSlicer...) to slice and print there.",
             "queue": "For wide-format printers and plotters already set up on this computer (HP DesignJet, Canon "
                      "imagePROGRAF, Epson SureColor...). Sends the full-size PDF at 100 %, never shrunk to fit.",

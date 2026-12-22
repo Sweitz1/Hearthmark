@@ -17,11 +17,11 @@ Embroidery machine (works with any machine that reads the usual stitch formats)
   duet        Duet boards running RepRapFirmware
   bambu       Bambu Lab printers in LAN mode: uploads to the printer's card (start it on the printer)
   serial      a USB cable straight to the printer (Marlin firmware: Creality Ender, Prusa MK3,
-              Anycubic, Artillery and most others); Hearthmark sends the G-code line by line
+              Anycubic, Artillery and most others); Fdesigner Studio sends the G-code line by line
   card        copy to the printer's SD card or USB stick
   slicer      open the model in your slicer (PrusaSlicer, Cura, OrcaSlicer...) to finish there
 
-Printers print G-code, not shapes, so for octoprint, moonraker and card Hearthmark slices the
+Printers print G-code, not shapes, so for octoprint, moonraker and card Fdesigner Studio slices the
 model first with PrusaSlicer's command line (package prusa-slicer) and your own printer profile
 (an .ini file saved from PrusaSlicer: File > Export > Export Config). Without PrusaSlicer, use the
 slicer way.
@@ -75,8 +75,8 @@ class Machine:
 
 
 def config_path():
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    p = os.path.join(base, "hearthmark")
+    from . import paths
+    p = paths.config_dir()
     os.makedirs(p, exist_ok=True)
     return os.path.join(p, "machines.json")
 
@@ -126,7 +126,7 @@ def _url(m, path):
 
 
 def _headers(m):
-    h = {"User-Agent": "Hearthmark/%s" % __version__}
+    h = {"User-Agent": "FdesignerStudio/%s" % __version__}
     if m.api_key:
         h["X-Api-Key"] = m.api_key
     return h
@@ -166,7 +166,7 @@ def test(m):
         if not os.path.isdir(m.address):
             raise FileNotFoundError("The folder %s does not exist (is the network share connected?)" % m.address)
         if not os.access(m.address, os.W_OK):
-            raise PermissionError("Hearthmark may not write into %s" % m.address)
+            raise PermissionError("Fdesigner Studio may not write into %s" % m.address)
         return "The folder is ready."
     if m.method == "octoprint":
         v = _request(m, "/api/version", timeout=8)
@@ -209,7 +209,7 @@ def test(m):
         if not port:
             raise FileNotFoundError("No plotter is plugged in (looked for /dev/ttyUSB*, /dev/ttyACM* and /dev/usb/lp*).")
         if not os.access(port, os.W_OK):
-            raise PermissionError("Hearthmark may not use %s. Run this once, then log out and in again:\n"
+            raise PermissionError("Fdesigner Studio may not use %s. Run this once, then log out and in again:\n"
                                   "sudo usermod -aG dialout,lp $USER" % port)
         return "Will plot through %s." % port
     if m.method == "serial":
@@ -218,7 +218,7 @@ def test(m):
         if not port:
             raise FileNotFoundError("No printer is plugged in by USB (looked for /dev/ttyUSB* and /dev/ttyACM*).")
         if not os.access(port, os.R_OK | os.W_OK):
-            raise PermissionError("Hearthmark may not use %s. Run this once, then log out and in again:\n"
+            raise PermissionError("Fdesigner Studio may not use %s. Run this once, then log out and in again:\n"
                                   "sudo usermod -aG dialout $USER" % port)
         return "Found the printer on %s." % port
     raise ValueError("Unknown way to connect: %s" % m.method)
@@ -281,7 +281,7 @@ def serial_ports():
 
 class SerialPrint:
     """Streams G-code to a Marlin printer over its USB cable: one line, wait for "ok", next line.
-    Runs in its own thread; keep Hearthmark open until it is finished."""
+    Runs in its own thread; keep Fdesigner Studio open until it is finished."""
 
     def __init__(self, port, baud, gcode_path):
         self.port, self.baud, self.path = port, int(baud), gcode_path
@@ -518,7 +518,7 @@ def send_plot(m, path):
         job = PlotJob(port, m.baud or 9600, path).start()
         global LAST_JOB
         LAST_JOB = job
-        return "Plotting %s through %s. Keep Hearthmark open until it finishes." % (name, port)
+        return "Plotting %s through %s. Keep Fdesigner Studio open until it finishes." % (name, port)
     if m.method == "usb":
         sticks = usb_targets()
         if not sticks:
@@ -674,7 +674,7 @@ def send(m, path, start=False, folder_on_stick=None):
         job = SerialPrint(port, m.baud or 115200, gcode).start()
         global LAST_JOB
         LAST_JOB = job
-        return "Printing %s over the USB cable (%d lines). Keep Hearthmark open until it finishes." % (
+        return "Printing %s over the USB cable (%d lines). Keep Fdesigner Studio open until it finishes." % (
             gname, len(job.lines))
     raise ValueError("Unknown way to connect: %s" % m.method)
 

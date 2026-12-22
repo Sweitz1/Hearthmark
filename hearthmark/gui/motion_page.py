@@ -304,7 +304,7 @@ class MotionPage(QWidget):
         path = self.design.currentData()
         if path == "?":
             path, _ = QFileDialog.getOpenFileName(self, "Embroidery design", os.path.expanduser("~"),
-                                                  "Hearthmark designs (*.hmk)")
+                                                  "Fdesigner Studio designs (*.hmk)")
             if not path:
                 self.design.setCurrentIndex(0)
                 return

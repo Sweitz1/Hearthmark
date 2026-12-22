@@ -3,9 +3,9 @@
 Two ways in:
   * the measurement export of a body scanner or scanning app (CSV, TXT or JSON), such as the
     measurement download of Fit3D, Styku, ShapeScale, TrueToForm or Size Stream booths; names are
-    matched to Hearthmark's measurements, in cm, mm, m or inches;
+    matched to Fdesigner Studio's measurements, in cm, mm, m or inches;
   * the scan itself as a 3D file (OBJ, PLY or STL), taken standing in an A-pose (arms a little
-    away from the body). Hearthmark slices it like a tape measure: girths are taken around the
+    away from the body). Fdesigner Studio slices it like a tape measure: girths are taken around the
     body at each height (the tape bridges hollows, so the outline's convex hull is used), and the
     heights of the landmarks (crotch, hip, waist, underarm, neck) are found from the shape.
 
@@ -27,7 +27,7 @@ from . import sewing
 
 # ------------------------------------------------------------------ measurement exports
 
-# Words in a scanner's column or row names -> Hearthmark measurement. First match wins, so the
+# Words in a scanner's column or row names -> Fdesigner Studio measurement. First match wins, so the
 # more specific names come first.
 ALIASES = [
     ("waist_to_floor", r"waist.*(floor|ground)|outseam|waist height"),
@@ -171,7 +171,7 @@ def _with_trimesh(path):
     try:
         import trimesh
     except ImportError:
-        raise ValueError("GLB, glTF, 3MF, OFF and DAE scans open with the Studio engines: run hearthmark setup "
+        raise ValueError("GLB, glTF, 3MF, OFF and DAE scans open with the Studio engines: run fdesigner setup "
                          "--edition studio, or export the scan as OBJ, PLY or STL.") from None
     m = trimesh.load(path, force="mesh", process=True)
     try:                                   # one closed body measures best; manifold3d fixes small holes

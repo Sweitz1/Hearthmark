@@ -1,7 +1,7 @@
-"""Hearthmark's full stack: the program plus the free programs and local AI it works with, in a
+"""Fdesigner Studio's full stack: the program plus the free programs and local AI it works with, in a
 Light and a Full edition, sized to share a Raspberry Pi 5 (8 GB) with Tax Suite.
 
-Nothing here installs anything by itself: `hearthmark setup` shows the plan with sizes, asks, and
+Nothing here installs anything by itself: `fdesigner setup` shows the plan with sizes, asks, and
 only then runs apt (which asks for your password) and Ollama. The AI model is shared with Tax Suite
 when it already has the same one, so it is never downloaded twice.
 """
@@ -12,7 +12,9 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
-CONFIG = os.path.join(os.path.expanduser("~"), ".config", "hearthmark", "settings.json")
+from . import paths as _paths
+
+CONFIG = os.path.join(_paths.config_dir(), "settings.json")
 OLLAMA = "http://127.0.0.1:11434"
 
 
@@ -34,7 +36,7 @@ ADDONS = [
           "sends full-size patterns to wide-format printers and plotters", ("light", "full", "studio")),
     Addon("serial", "Serial cable support", ("python3-serial",), "", 1,
           "USB-cable plotters and 3D printers at any speed", ("light", "full", "studio")),
-    Addon("inkscape", "Inkscape", ("inkscape",), "inkscape", 121, "edit the SVG drawings and patterns Hearthmark makes",
+    Addon("inkscape", "Inkscape", ("inkscape",), "inkscape", 121, "edit the SVG drawings and patterns Fdesigner Studio makes",
           ("full", "studio")),
     Addon("prusa-slicer", "PrusaSlicer", ("prusa-slicer",), "prusa-slicer", 461,
           "slices stamps, plates and tools for 3D printers", ("full", "studio")),
@@ -49,16 +51,16 @@ ADDONS = [
     Addon("openscad", "OpenSCAD", ("openscad",), "openscad", 80, "parametric stamps, tools and fittings",
           ("studio",), "GPL-2.0"),
     Addon("venv", "Python engines folder", ("python3-venv", "python3-pip"), "", 15,
-          "lets Hearthmark add the engines below without touching the system Python", ("studio",), "PSF/MIT"),
+          "lets Fdesigner Studio add the engines below without touching the system Python", ("studio",), "PSF/MIT"),
 ]
 for _a in ADDONS:
     if not _a.license:
         _a.license = {"ffmpeg": "LGPL/GPL", "cups": "Apache-2.0", "serial": "BSD-3", "inkscape": "GPL-2.0+",
                       "prusa-slicer": "AGPL-3.0", "blender": "GPL-3.0+", "gimp": "GPL-3.0+"}.get(_a.key, "")
 
-# Engines from existing libraries, installed with pip into Hearthmark's own folder (Studio).
-# Each is GPL-3.0 compatible and used by a Hearthmark feature today.
-ENGINES_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "hearthmark", "engines")
+# Engines from existing libraries, installed with pip into Fdesigner Studio's own folder (Studio).
+# Each is GPL-3.0 compatible and used by a Fdesigner Studio feature today.
+ENGINES_DIR = os.path.join(_paths.data_dir(), "engines")
 ENGINES = [
     ("trimesh", "trimesh", "MIT", 10, "opens GLB, glTF, 3MF, OFF and DAE body scans from phone and booth scanners"),
     ("manifold3d", "manifold3d", "Apache-2.0", 5, "repairs scans into one closed body before measuring"),
@@ -91,7 +93,7 @@ def packs_for(ed, extras=()):
 # Same model names as Tax Suite's editions, so one download serves both programs.
 EDITIONS = {
     "light": {"label": "Light: for a 64 GB card", "model": "lfm3:1.7b", "model_gb": 1.7,
-              "about": "Hearthmark, video and printer-queue support, and the small assistant model."},
+              "about": "Fdesigner Studio, video and printer-queue support, and the small assistant model."},
     "full": {"label": "Full: for a 128 GB card or bigger", "model": "qwen3.5:4b", "model_gb": 4.0,
              "about": "Adds Inkscape, PrusaSlicer, Blender, GIMP, 40 offline CC0 materials and the bigger, "
                       "smarter assistant model."},
@@ -102,7 +104,7 @@ EDITIONS = {
                         "for more body-scan formats. The PC can also lend its AI to the Pi over your home network."},
 }
 CORE_MB = 250
-MIN_VRAM_MB = 7500     # qwen3.5:9b at 4-bit needs about 7 GB with an 8K context          # Hearthmark with Qt for Python, numpy, shapely, Pillow and ReportLab, about
+MIN_VRAM_MB = 7500     # qwen3.5:9b at 4-bit needs about 7 GB with an 8K context          # Fdesigner Studio with Qt for Python, numpy, shapely, Pillow and ReportLab, about
 
 # Tax Suite's own published sizes (its README, Light and Full editions)
 TAXSUITE = {"light": {"with_ai_gb": 15.0, "models": ("llama3.2:1b", "lfm3:1.7b")},
@@ -173,7 +175,7 @@ def os_release(path="/etc/os-release"):
 
 
 def os_ok(rel=None):
-    """Hearthmark needs Qt for Python from the system: Debian 13+ or Ubuntu 25.04+."""
+    """Fdesigner Studio needs Qt for Python from the system: Debian 13+ or Ubuntu 25.04+."""
     i, v = rel or os_release()
     try:
         n = float(v)
@@ -189,7 +191,7 @@ def os_ok(rel=None):
 # ------------------------------------------------------------------ where the AI is
 
 def ai_url():
-    """The Ollama address: this computer, or the PC set with `hearthmark use-ai`."""
+    """The Ollama address: this computer, or the PC set with `fdesigner use-ai`."""
     return load_settings().get("ai_url") or OLLAMA
 
 
@@ -213,7 +215,7 @@ def normal_url(addr):
 
 
 def use_ai(addr, out=print, check=check_ai):
-    """Point Hearthmark's assistant at the AI on another computer ('local' = this one). Returns 0 if it answers."""
+    """Point Fdesigner Studio's assistant at the AI on another computer ('local' = this one). Returns 0 if it answers."""
     url = normal_url(addr)
     s = load_settings()
     if not url:
@@ -223,7 +225,7 @@ def use_ai(addr, out=print, check=check_ai):
         return 0
     models = check(url)
     if models is None:
-        out("Nothing answered at %s. On the PC, run: hearthmark share-ai  (and check both are on the same network)." % url)
+        out("Nothing answered at %s. On the PC, run: fdesigner share-ai  (and check both are on the same network)." % url)
         return 1
     s["ai_url"] = url
     save_settings(s)
@@ -257,11 +259,11 @@ def share_ai(stop=False, yes=False, ask=input, run=subprocess.call, out=print):
         out("The AI on this PC is private again.")
         return 0
     if not shutil.which("ollama") and run is subprocess.call:
-        out("Ollama is not installed here. Run hearthmark setup first.")
+        out("Ollama is not installed here. Run fdesigner setup first.")
         return 1
     out("This lets any device on your home network use the AI on this PC (port 11434).")
     out("Ollama has no password, so only do this on your own home network, never on public Wi-Fi.")
-    out("Undo any time with: hearthmark share-ai --stop")
+    out("Undo any time with: fdesigner share-ai --stop")
     if not yes and ask("Go ahead? Type yes: ").strip().lower() not in ("y", "yes"):
         out("Nothing was changed.")
         return 1
@@ -275,7 +277,7 @@ def share_ai(stop=False, yes=False, ask=input, run=subprocess.call, out=print):
     if shutil.which("ufw") and run is subprocess.call:
         out("If the firewall (ufw) is on, also run: sudo ufw allow from 192.168.0.0/16 to any port 11434")
     ips = lan_addresses()
-    out("Done. On the Pi, run: hearthmark use-ai %s" % (ips[0] if ips else "<this PC's address>"))
+    out("Done. On the Pi, run: fdesigner use-ai %s" % (ips[0] if ips else "<this PC's address>"))
     return 0
 
 
@@ -317,7 +319,7 @@ def installed(addon):
 
 
 def assistant_model():
-    """The model Hearthmark's assistant should use: the edition's model when it is there."""
+    """The model Fdesigner Studio's assistant should use: the edition's model when it is there."""
     s = load_settings()
     return s.get("assistant_model") or EDITIONS.get(s.get("edition", ""), {}).get("model")
 
@@ -348,7 +350,7 @@ def plan(ed, models=None, tax=None, extras=()):
 
 
 def compare_rows(ed_tax=None, ed_hm=None):
-    """Space used, for the size comparison: (row label, Tax Suite, Hearthmark, both on one Pi)."""
+    """Space used, for the size comparison: (row label, Tax Suite, Fdesigner Studio, both on one Pi)."""
     rows = []
     for ed in ("light", "full"):
         t = TAXSUITE[ed]
@@ -363,7 +365,7 @@ def compare_rows(ed_tax=None, ed_hm=None):
 
 def studio_parts(extras=()):
     """(part, MB) of the Studio edition on the PC, about."""
-    rows = [("Hearthmark", CORE_MB)]
+    rows = [("Fdesigner Studio", CORE_MB)]
     rows += [(a.label, a.mb) for a in ADDONS if "studio" in a.editions]
     rows += [("Engines: " + ", ".join(e[0] for e in ENGINES), sum(e[3] for e in ENGINES))]
     rows += [("Ollama (runs the AI)", OLLAMA_MB), ("AI model " + EDITIONS["studio"]["model"],
@@ -378,27 +380,27 @@ def studio_gb(extras=()):
 
 def compare_text():
     lines = ["Space used after setup, about (GB):", "",
-             "%-8s %10s %16s %20s %16s" % ("Edition", "Tax Suite", "Hearthmark apps", "Hearthmark with AI",
+             "%-8s %10s %16s %20s %16s" % ("Edition", "Tax Suite", "Fdesigner Studio apps", "Fdesigner Studio with AI",
                                            "Both on one Pi")]
     for ed, tax, apps, alone, both, shared in compare_rows():
         lines.append("%-8s %10.1f %16.1f %20.1f %16.1f%s" % (ed.capitalize(), tax, apps, alone, both,
                                                              "  (AI model shared)" if shared else ""))
-    lines += ["", "Memory: Hearthmark uses about 120 MB, a little more while a simulation runs. The AI model is",
+    lines += ["", "Memory: Fdesigner Studio uses about 120 MB, a little more while a simulation runs. The AI model is",
               "loaded once by Ollama for both programs, inside Tax Suite's memory cap (4.5 GB Light, 6 GB Full).",
               "",
               "Studio, on a PC with an NVIDIA card (about, MB):"]
     lines += ["  %-70s %7d" % (n, mb) for n, mb in studio_parts()]
     lines += ["  %-70s %7.1f GB" % ("Studio in all", studio_gb()),
               "  %-70s %7.1f GB" % ("With the optional 8K fabrics (--with fabrics-8k)", studio_gb(("fabrics-8k",))),
-              "The Pi then needs no AI space for Hearthmark: hearthmark use-ai <PC address>."]
+              "The Pi then needs no AI space for Fdesigner Studio: fdesigner use-ai <PC address>."]
     return "\n".join(lines)
 
 
 def doctor_lines():
-    """(ok, label, detail) for the stack part of `hearthmark doctor`."""
+    """(ok, label, detail) for the stack part of `fdesigner doctor`."""
     out = []
     ed = edition()
-    out.append((True, "Edition", (EDITIONS[ed]["label"] if ed in EDITIONS else "not chosen yet: run hearthmark setup")))
+    out.append((True, "Edition", (EDITIONS[ed]["label"] if ed in EDITIONS else "not chosen yet: run fdesigner setup")))
     for a in ADDONS:
         if ed and ed not in a.editions:
             continue
@@ -408,17 +410,17 @@ def doctor_lines():
     if ed == "studio":
         for name, mod, lic, mb, why in ENGINES:
             good = engine_ok(mod)
-            out.append((good, "Engine " + name, ("found" if good else "missing: run hearthmark setup") + " - " + why))
+            out.append((good, "Engine " + name, ("found" if good else "missing: run fdesigner setup") + " - " + why))
     for p in packs_for(ed) if ed else []:
         good = pack_done(p)
         out.append((good, "Materials " + p["key"], p["label"] + ("" if good else " - not all downloaded yet: "
-                                                                "run hearthmark setup (it picks up where it stopped)")))
+                                                                "run fdesigner setup (it picks up where it stopped)")))
     if ed == "studio" or gpu_info():
         g = gpu_info()
         out.append((bool(g) or ed != "studio", "Graphics card", ("%s, %.1f GB" % (g[0], g[1] / 1024)) if g else
                     "no NVIDIA card answered: sudo ubuntu-drivers install, then restart"))
     good, name = os_ok()
-    out.append((good, "System", name + ("" if good else ": Hearthmark needs Ubuntu 25.04+ or Debian 13")))
+    out.append((good, "System", name + ("" if good else ": Fdesigner Studio needs Ubuntu 25.04+ or Debian 13")))
     tax = taxsuite_info()
     out.append((True, "Tax Suite", ("%s edition on this computer" % tax["edition"]) if tax else "not on this computer"))
     url = ai_url()
@@ -443,7 +445,7 @@ def doctor_lines():
             info.get("MemAvailable", 0) / 1e6, info.get("MemTotal", 0) / 1e6)))
     except OSError:
         pass
-    mdir = os.path.join(os.path.expanduser("~"), "Hearthmark", "Measurements")
+    mdir = _paths.sub("Measurements")
     if os.path.isdir(mdir):
         private = (os.stat(mdir).st_mode & 0o077) == 0
         out.append((private, "Measurements folder", "only you can read it" if private else "others can read it: chmod 700 " + mdir))
@@ -530,7 +532,7 @@ def engine_ok(module):
 
 
 def enable_engines():
-    """Let Hearthmark import the engines installed in its own folder."""
+    """Let Fdesigner Studio import the engines installed in its own folder."""
     import glob
     import sys
     for sp in glob.glob(os.path.join(ENGINES_DIR, "lib", "python3*", "site-packages")):
@@ -556,14 +558,14 @@ def setup(ed, yes=False, ask=input, run=subprocess.call, out=print, which=shutil
     """Show the plan, ask, then install. Returns 0 when done."""
     good, name = os_ok(rel)
     if not good:
-        out("Hearthmark needs Ubuntu 25.04 or newer, or Debian 13. This computer has %s." % name)
+        out("Fdesigner Studio needs Ubuntu 25.04 or newer, or Debian 13. This computer has %s." % name)
         return 1
     if EDITIONS[ed].get("pc"):
         g = gpu_info() if gpu is False else gpu
         if not g:
             out("No NVIDIA graphics card answered. If the PC has one, install its driver first:")
-            out("  sudo ubuntu-drivers install    then restart the PC and run hearthmark setup again.")
-            out("Without the card, use: hearthmark setup --edition full")
+            out("  sudo ubuntu-drivers install    then restart the PC and run fdesigner setup again.")
+            out("Without the card, use: fdesigner setup --edition full")
             return 1
         out("Graphics card: %s with %.1f GB of memory%s." % (g[0], g[1] / 1024, "" if g[1] >= MIN_VRAM_MB else
                                                                " (less than 8 GB: the big model will be slow)"))
@@ -573,7 +575,7 @@ def setup(ed, yes=False, ask=input, run=subprocess.call, out=print, which=shutil
     need_ollama = models is None and not which("ollama") and not tax
     if need_ollama:
         mb += OLLAMA_MB
-    out("Hearthmark %s on %s" % (EDITIONS[ed]["label"], name))
+    out("Fdesigner Studio %s on %s" % (EDITIONS[ed]["label"], name))
     out(EDITIONS[ed]["about"])
     if need_ollama:
         out("  add Ollama (runs the AI)        about %4d MB  (from ollama.com, its own installer)" % OLLAMA_MB)
@@ -605,31 +607,31 @@ def setup(ed, yes=False, ask=input, run=subprocess.call, out=print, which=shutil
     if pkgs:
         out("Installing with apt (it asks for your password):")
         if run(["sudo", "apt-get", "install", "-y"] + pkgs) != 0:
-            out("apt did not finish. Nothing else was changed; run hearthmark setup again later.")
+            out("apt did not finish. Nothing else was changed; run fdesigner setup again later.")
             return 1
     if need_ollama:
         out("Installing Ollama with its own installer (it asks for your password)...")
         if run(["sh", "-c", OLLAMA_INSTALL]) == 0:
             models = []
         else:
-            out("Ollama did not install. The rest goes on; run hearthmark setup again later for the AI.")
+            out("Ollama did not install. The rest goes on; run fdesigner setup again later for the AI.")
     if model and models is not None:
         out("Downloading the AI model %s (this takes a while)..." % model)
         run(["ollama", "pull", model])
     elif model:
-        out("Ollama is not running. %s" % ("Run: taxsuite assistant-setup, then hearthmark setup again." if tax else
-                                          "Install it from ollama.com, then run hearthmark setup again."))
+        out("Ollama is not running. %s" % ("Run: taxsuite assistant-setup, then fdesigner setup again." if tax else
+                                          "Install it from ollama.com, then run fdesigner setup again."))
     if todo_engines:
         out("Adding the engines (pip, into %s)..." % ENGINES_DIR)
         if install_engines(run, out) != 0:
-            out("The engines did not install. The rest goes on; run hearthmark setup again later.")
+            out("The engines did not install. The rest goes on; run fdesigner setup again later.")
     for p in todo_packs:
         out("Downloading %s (about %.1f GB; this can take hours, and can be stopped and started again)..." % (
             p["label"], p["mb"] / 1024))
         n = (pack or download_pack)(p, lambda i, name: out("  %d %s" % (i, name)))
-        out("%d materials ready in ~/Hearthmark/Materials." % n)
+        out("%d materials ready in ~/Fdesigner/Materials." % n)
     s = load_settings()
     s.update(edition=ed, assistant_model=EDITIONS[ed]["model"])
     save_settings(s)
-    out("Done. Check with: hearthmark doctor")
+    out("Done. Check with: fdesigner doctor")
     return 0

@@ -49,7 +49,7 @@ MEASURE_KEYS = [m[0] for m in MEASURES]
 LABELS = {k: lab for k, lab, _ in MEASURES}
 HOW = {k: how for k, _, how in MEASURES}
 
-# Size charts. These are Hearthmark's own starting points, close to common US ready-to-wear
+# Size charts. These are Fdesigner Studio's own starting points, close to common US ready-to-wear
 # sizing; nobody is exactly a standard size, so a profile of real measurements is always better.
 _WOMEN_BASE = dict(height=1660, bust=940, waist=760, hip=1000, neck=360, shoulder=125, across_back=345,
                    across_front=330, back_length=410, front_length=460, armhole_depth=205, bust_span=190,
@@ -88,7 +88,7 @@ def standard_size(chart, size):
 # ------------------------------------------------------------------ measurement profiles (one per person)
 
 def profiles_folder():
-    d = os.path.join(os.path.expanduser("~"), "Hearthmark", "Measurements")
+    d = __import__("hearthmark.paths", fromlist=["x"]).sub("Measurements")
     os.makedirs(d, exist_ok=True)
     try:
         os.chmod(d, 0o700)
@@ -498,15 +498,22 @@ def _dedupe(pts):
     return out
 
 
+def _imported(m, o):
+    from . import garmentcode
+    return garmentcode.pieces(m, o)
+
+
 GARMENTS = {
     "bodice": ("Fitted top (bodice and sleeve)", _bodice),
     "skirt": ("Straight or A-line skirt", _skirt),
     "trousers": ("Trousers", _trousers),
     "drapes": ("Drapes (panels, lining, tie-backs)", _drapes),
+    "imported": ("Imported pattern (GarmentCode)", _imported),
 }
 
 # option key, label, default, min, max, unit ("mm" lengths, "x" multiplier, "n" count, "bool")
 OPTIONS = {
+    "imported": [],
     "bodice": [("bust_ease", "Room at the bust", 80, 0, 250, "mm"), ("waist_ease", "Room at the waist", 30, 0, 200, "mm"),
                ("cap_ease", "Sleeve cap ease", 15, 0, 40, "mm"), ("arm_ease", "Room at the upper arm", 50, 20, 150, "mm"),
                ("sleeves", "Sleeves", True, 0, 1, "bool")],
@@ -555,7 +562,7 @@ def load_pattern(path):
     with open(path, encoding="utf-8") as f:
         pat = json.load(f)
     if pat.get("format") != FORMAT:
-        raise ValueError("Not a Hearthmark sewing pattern.")
+        raise ValueError("Not a Fdesigner Studio sewing pattern.")
     base = new_pattern(pat.get("name", "Pattern"), pat.get("garment", "bodice"))
     base.update(pat)
     o = default_options(base["garment"])
@@ -1012,7 +1019,7 @@ def to_png(d, px_per_mm=2.0):
 
 # ------------------------------------------------------------------ one call to make the files
 
-def outputs(pat, folder, base=None, kinds=("pdf", "tiled", "plt", "svg", "dxf", "layout")):
+def outputs(pat, folder, base=None, kinds=("pdf", "tiled", "plt", "svg", "dxf", "layout", "garmentcode")):
     """Write the pattern's files into `folder`. Returns (files, report lines)."""
     os.makedirs(folder, exist_ok=True)
     base = base or _safe(pat["name"])
@@ -1043,6 +1050,9 @@ def outputs(pat, folder, base=None, kinds=("pdf", "tiled", "plt", "svg", "dxf", 
         with open(f, "w", encoding="utf-8") as fh:
             fh.write(to_svg(sheet))
         files.append(f)
+    if "garmentcode" in kinds and pat["garment"] != "imported":
+        from . import garmentcode
+        files.append(garmentcode.export_spec(pat, os.path.join(folder, base + "_specification.json")))
     if "dxf" in kinds:
         f = os.path.join(folder, base + ".dxf")
         with open(f, "w", encoding="ascii", errors="replace", newline="") as fh:

@@ -6,10 +6,10 @@ print layers and casting sand. Each repeats without a seam and comes with a heig
 map, so a light can rake across it for a true-to-life preview.
 
 Online, two free libraries of photographed and scanned materials are offered.
-Their materials are CC0 (free for any use); Hearthmark shows where each came from:
+Their materials are CC0 (free for any use); Fdesigner Studio shows where each came from:
   ambientCG  https://ambientcg.com   (about 2,000 materials, 1K to 8K)
   Poly Haven https://polyhaven.com   (textures up to 8K)
-Downloads are kept in ~/Hearthmark/Materials so they work offline afterwards.
+Downloads are kept in ~/Fdesigner/Materials so they work offline afterwards.
 """
 import io
 import json
@@ -24,7 +24,7 @@ import numpy as np
 from . import __version__, colors
 from .patterns import _cells, _fbm, _grid
 
-USER_AGENT = "Hearthmark/%s (home design studio; https://github.com/Sweitz1/hearthmark)" % __version__
+USER_AGENT = "FdesignerStudio/%s (fashion design studio; https://github.com/Sweitz1/hearthmark)" % __version__
 CATEGORIES = ["Leather", "Fabric", "Metal", "Wood", "Plastic", "Stone", "Paper", "Ground"]
 
 
@@ -180,7 +180,7 @@ BUILTIN = [
 
 
 def builtin_list():
-    return [{"source": "builtin", "id": k, "name": n, "category": c, "license": "Made by Hearthmark (GPL-3.0)"}
+    return [{"source": "builtin", "id": k, "name": n, "category": c, "license": "Made by Fdesigner Studio (GPL-3.0)"}
             for k, n, c, *_ in BUILTIN]
 
 
@@ -206,7 +206,7 @@ def builtin_preview(key, size=256, lit=True):
 # ------------------------------------------------------------------ local library
 
 def folder():
-    p = os.path.expanduser("~/Hearthmark/Materials")
+    p = __import__("hearthmark.paths", fromlist=["x"]).sub("Materials")
     os.makedirs(p, exist_ok=True)
     return p
 
@@ -316,7 +316,7 @@ def thumbnail(url):
 
 
 def download(item, size="2K-JPG", progress=None):
-    """Download a material's color and height maps into ~/Hearthmark/Materials. Returns its folder."""
+    """Download a material's color and height maps into ~/Fdesigner/Materials. Returns its folder."""
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", item["id"])
     dest = os.path.join(folder(), item["source"], safe)
     os.makedirs(dest, exist_ok=True)

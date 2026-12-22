@@ -1,8 +1,21 @@
-# Hearthmark
+# Fdesigner Studio
 
-**A design studio for home artisans, made for Linux.** Draw a design once and send it to the
-embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
-prototypes, and sand-casting patterns (design only).
+**Fashion designer engineering studio suite, made for Linux.** The free home owner's version of an
+international fashion designer's studio: from materials and measurements to sewing patterns on the
+plotter, garments that move on an animated body, machine embroidery, leather stamps and plates, and
+3D-printed tools.
+
+Fdesigner Studio was called **Hearthmark** before version 0.14. The command is now `fdesigner`
+(`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
+`~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
+
+Version 0.14 adds **GarmentCode patterns** in and out. Open a GarmentCode `*_specification.json`
+(the MIT-licensed format used by GarmentCodeData, AIpparel and ChatGarment) and its panels become a
+pattern that prints full size, tiles, plots and lays out like any other, with notches where seams
+are stitched. Every pattern's files now include a GarmentCode specification too.
+
+Version 0.13 runs **See it move on the graphics card** with NVIDIA Warp (Apache-2.0), with the same
+results as before and a Studio detail setting four times finer, and **tops and trousers** now move.
 
 Version 0.10 adds **See it move**: the drafted garment on an animated body (a mannequin with a
 skeleton, sized from the person's measurements or a standard size) that stands, walks, turns,
@@ -11,7 +24,7 @@ twirls or sways; drapes hang from a rod in still air, a breeze or a gust from an
 * **Fabric weight**: presets from silk chiffon (30 g/m²) to drapery velvet (450 g/m²), or type your own.
 * **Hem weights**: a hem chain in grams per metre, or small weights in grams each at a chosen spacing,
   much lighter than drapery weights if you like, to compare the effect of every gram.
-* **Embroidery on the fabric**: pick a design from the project; Hearthmark works out its stitches,
+* **Embroidery on the fabric**: pick a design from the project; Fdesigner Studio works out its stitches,
   thread weight and the stabilizer left in, then makes that area heavier, stiffer and slightly drawn in.
 * **Side by side**: two versions at once with the garment's weight, hem flare and flutter.
 * **Save** a video (MP4 with ffmpeg, else GIF) or the moment as an OBJ 3D model for Blender.
@@ -26,14 +39,14 @@ Version 0.9 went **from measurements to the pattern on the plotter**. *Sew cloth
 pattern pieces (fitted top with sleeves, skirt, trousers, drapes with lining and tie-backs) with seam
 allowance, grain lines, notches, darts and cutting instructions.
 
-* **Standard sizes**, graded: Women US 6 to 20 and Men chest 36 to 48 (Hearthmark's own size charts),
+* **Standard sizes**, graded: Women US 6 to 20 and Men chest 36 to 48 (Fdesigner Studio's own size charts),
   shown nested in one colour per size.
 * **Made to measure**: a measurement profile for each person, in inches or cm, with how-to-measure help.
-  Profiles are kept only on this computer (`~/Hearthmark/Measurements`, readable only by you).
+  Profiles are kept only on this computer (`~/Fdesigner/Measurements`, readable only by you).
 * **Auto-measure from a 3D body scan**: open the scan itself (OBJ, PLY or STL, standing in an A-pose)
-  and Hearthmark measures bust, waist, hip, neck, upper arm and knee girths, height, rise and the
+  and Fdesigner Studio measures bust, waist, hip, neck, upper arm and knee girths, height, rise and the
   lengths between them; or open the measurement export (CSV or JSON) of a body scanner or scanning
-  app (Fit3D, Styku, ShapeScale, TrueToForm and others: names are matched to Hearthmark's
+  app (Fit3D, Styku, ShapeScale, TrueToForm and others: names are matched to Fdesigner Studio's
   measurements). Anything a scan cannot give is filled from the nearest size and marked to check.
 * **True-scale outputs**: full-size PDF for wide-format printers, plotters and print shops; home-printer
   PDF tiled on Letter, A4, Legal, A3 or Tabloid with 10 cm and 4 inch test squares and a page map;
@@ -52,7 +65,7 @@ Pin pictures (or drag them in), color swatches, material swatches, notes and the
 designs, arrange them, and save the board as a PNG or PDF to print or share.
 The Studio view **Assistant** can now use a local AI model through Ollama (for example the
 `qwen3.5:4b` or `llama3.2:3b` models Tax Suite installs on the Pi). The model only picks from
-Hearthmark's own list of safe steps; Hearthmark writes each step out, you read them and press
+Fdesigner Studio's own list of safe steps; Fdesigner Studio writes each step out, you read them and press
 *Do it*, and every step can be undone. Without Ollama it uses its built-in rules, fully offline.
 
 Version 0.7 added **Send to my machine**. Set machines up once in *My machines*, then send with one
@@ -65,7 +78,7 @@ button (also from the assistant: "send it to my printer", and from a project's n
 
 Models are sliced first with PrusaSlicer's command line and your own printer profile
 (`sudo apt install prusa-slicer`). A print never starts unless you tick *Start printing* and
-confirm. API keys are stored only in `~/.config/hearthmark/machines.json`, readable only by you.
+confirm. API keys are stored only in `~/.config/fdesigner/machines.json` (or `~/.config/hearthmark/` from before 0.14), readable only by you.
 These connections were tested against stand-in servers, not real machines yet.
 
 Version 0.6 added **Studio view**, switched on from the toolbar (Simple view stays the default).
@@ -79,19 +92,19 @@ blueprint, **Try it on** (the design on velvet, linen, denim or felt, on pressed
 
 
 Version 0.5 added **projects**, the first part of the design engineering studio. A project keeps one
-job together in `~/Hearthmark/Projects/<name>` (designs, pictures, outputs). **Make everything**
+job together in `~/Fdesigner/Projects/<name>` (designs, pictures, outputs). **Make everything**
 builds every design for its craft in one press: stitch files, thread sheets and stitch pictures for
 embroidery; STL, 3MF and a preview for stamps and plates; SVG and PNG for drawings. Each run goes
 into a dated folder with a `report.txt`. One **Problems** list covers the whole project.
 
 Version 0.4 added **leather stamps and emboss plates**. Pick *Emboss or tool leather* on the start
-screen, draw or bring in a design, and Hearthmark turns it into a 3D tool: a mirrored **stamp** that
+screen, draw or bring in a design, and Fdesigner Studio turns it into a 3D tool: a mirrored **stamp** that
 presses the design into leather, a mirrored **emboss plate** that makes it rise, or an unmirrored
 **relief** for tiles, prototypes and casting patterns. Edges get a smooth slope, every shape
 boundary becomes a clean carved line, and seed patterns and materials become surface texture. A
 light-and-shadow preview shows the printed tool next to the pressed leather. Export STL (any 3D
 printer), 3MF (PrusaSlicer, Cura, Bambu Studio) or OBJ (Blender), or a 16-bit height map for CNC
-and other software. From the command line: `hearthmark relief design.svg --kind stamp -o stamp.stl`.
+and other software. From the command line: `fdesigner relief design.svg --kind stamp -o stamp.stl`.
 
 Version 0.3 added pictures, patterns and materials:
 
@@ -102,11 +115,11 @@ Version 0.3 added pictures, patterns and materials:
 - **Seed patterns.** Grow a repeating pattern from a seed, pick the child you like and keep
   breeding. Keep favorites in pattern books, share them as short codes, save them as pictures or
   16-bit height maps, and turn them into stitch areas.
-- **Materials library.** 24 realistic surfaces drawn by Hearthmark that work offline (leathers,
+- **Materials library.** 24 realistic surfaces drawn by Fdesigner Studio that work offline (leathers,
   suede, velvets, linen, denim, felt, hammered brass and copper, brushed pewter, cast bronze, oak,
   walnut, cork, 3D-print layers, casting sand), shown with light and shadow. Online, browse the
   free CC0 libraries [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com)
-  and download materials from 1K to 8K into *My materials* (`~/Hearthmark/Materials`). Fill shapes
+  and download materials from 1K to 8K into *My materials* (`~/Fdesigner/Materials`). Fill shapes
   with a material, turn it into stitch areas, trace over it, or save its height map for leather
   and 3D work. The source and license of each downloaded material are kept with it.
 
@@ -136,17 +149,17 @@ Version 0.1 was the embroidery release:
 - **Opens stitch files** from other software (DST, PES, JEF, EXP, VP3, HUS and about 40 more) to
   view, play and convert for another machine.
 - **Never lose work.** Unlimited undo, and every save keeps the previous 20 versions inside the
-  `.hmk` file. A `.hmk` file is a plain ZIP of JSON and PNG, readable without Hearthmark.
+  `.hmk` file. A `.hmk` file is a plain ZIP of JSON and PNG, readable without Fdesigner Studio.
 
 ## Editions, add-ons and the local AI
 
-Hearthmark comes in three editions, picked at `hearthmark setup` (suggested from the size of the
+Fdesigner Studio comes in three editions, picked at `fdesigner setup` (suggested from the size of the
 card, and Studio when an NVIDIA graphics card with 8 GB or more is found). Setup shows every addition and its size, asks, and only then installs.
 
 - **Light** (64 GB card): FFmpeg, printer queues and serial cable support, plus the small AI
   model `lfm3:1.7b`.
 - **Full** (128 GB card): Light, plus Inkscape, PrusaSlicer, Blender and GIMP for the files
-  Hearthmark makes, 40 offline CC0 materials, and the `qwen3.5:4b` assistant model.
+  Fdesigner Studio makes, 40 offline CC0 materials, and the `qwen3.5:4b` assistant model.
 - **Studio** (a PC with Ubuntu 25.04 or newer and an NVIDIA card, 8 GB or more): the power-user
   atelier, about 29 GB. Everything in Full, plus the `qwen3.5:9b` assistant (Apache-2.0) on the
   graphics card, 100 fabrics and 50 leathers at 4K and 100 metals and woods at 2K (CC0 from
@@ -156,8 +169,8 @@ card, and Studio when an NVIDIA graphics card with 8 GB or more is found). Setup
   40 most-used fabrics at 8K, about 44 GB in all. Setup checks free space first, and a download
   that stops can be started again.
 
-The PC can lend its AI to the Pi: run `hearthmark share-ai` on the PC (it asks first, and
-`--stop` undoes it), then `hearthmark use-ai <PC address>` on the Pi, or type the address under
+The PC can lend its AI to the Pi: run `fdesigner share-ai` on the PC (it asks first, and
+`--stop` undoes it), then `fdesigner use-ai <PC address>` on the Pi, or type the address under
 **Add-ons and AI**. Ollama has no password, so only share it on your own home network.
 
 Both models are the ones Tax Suite already uses, so on a Pi that runs both programs the model is
@@ -165,14 +178,14 @@ downloaded once and loaded by one Ollama inside Tax Suite's memory cap.
 
 Space used after setup, about (GB):
 
-| Edition | Tax Suite | Hearthmark apps | Hearthmark with AI | Both on one Pi |
+| Edition | Tax Suite | Fdesigner Studio apps | Fdesigner Studio with AI | Both on one Pi |
 |---|---|---|---|---|
 | Light | 15.0 | 0.3 | 2.0 | 15.3 |
 | Full | 22.0 | 1.8 | 5.8 | 23.8 |
 
-Hearthmark itself is a 0.24 MB package (1.7 MB installed) and uses about 120 MB of memory.
-Add-on sizes come from Ubuntu 24.04 package data and are estimates. `hearthmark sizes` prints the
-table; `hearthmark doctor` and the **Add-ons and AI** button show what is installed.
+Fdesigner Studio itself is a 0.24 MB package (1.7 MB installed) and uses about 120 MB of memory.
+Add-on sizes come from Ubuntu 24.04 package data and are estimates. `fdesigner sizes` prints the
+table; `fdesigner doctor` and the **Add-ons and AI** button show what is installed.
 
 ### The sewing assistant
 
@@ -180,7 +193,7 @@ On a sewing pattern, **Ask the sewing assistant** answers fitting and fabric que
 built-in sewing notes (ease, grain, nap, velvet, hem weights, stabilizers, full bust adjustment,
 sway back, toiles and more), and turns requests such as *"A-line, 12 cm flare in chiffon, 15 g/m
 hem chain, show me a twirl"* into a checklist of steps. Nothing changes until you press **Do it**.
-With Ollama running, the local model writes the answer; it can only choose from Hearthmark's own
+With Ollama running, the local model writes the answer; it can only choose from Fdesigner Studio's own
 list of steps, and every value is checked and limited.
 
 **About fashion-trained AI models.** As of December 2026 the published models trained for sewing
@@ -189,7 +202,7 @@ patterns are research models that need a PC with an NVIDIA graphics card, not a 
 parameters, makes and edits sewing patterns from text and pictures) and
 [ChatGarment](https://github.com/biansy000/chatgarment) (CVPR 2025, Apache-2.0 code, weights
 license not stated). Both write [GarmentCode](https://pypi.org/project/pygarment/) patterns (MIT).
-Hearthmark uses a general local model plus its own sewing notes instead. AIpparel is about 14 GB at
+Fdesigner Studio uses a general local model plus its own sewing notes instead. AIpparel is about 14 GB at
 full precision, more than an 8 GB card holds, so it would need compressing; it is planned as an
 optional, experimental Studio add-on (about 20 GB more) once it has been tried on a real PC.
 
@@ -201,16 +214,16 @@ See [INSTALL.md](INSTALL.md) for step-by-step instructions for Raspberry Pi OS (
 ## Command line
 
 ```
-hearthmark                         open the window
-hearthmark stitch logo.png --size 80 --fabric velvet -o logo.dst
-hearthmark check design.hmk        list problems
-hearthmark samples                 copy sample designs to ~/Hearthmark/Samples
-hearthmark doctor                  check the installation, add-ons and AI
-hearthmark setup                   add the free programs and AI for your edition (asks first)
-hearthmark sizes                   space used by Hearthmark and Tax Suite, alone and together
-hearthmark setup --edition studio  the PC atelier (add --with fabrics-8k for 8K fabrics)
-hearthmark share-ai                on the PC: let the Pi use its AI (asks first; --stop undoes)
-hearthmark use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this computer again)
+fdesigner                          open the window
+fdesigner stitch logo.png --size 80 --fabric velvet -o logo.dst
+fdesigner check design.hmk        list problems
+fdesigner samples                 copy sample designs to ~/Fdesigner/Samples
+fdesigner doctor                  check the installation, add-ons and AI
+fdesigner setup                   add the free programs and AI for your edition (asks first)
+fdesigner sizes                   space used by Fdesigner Studio and Tax Suite, alone and together
+fdesigner setup --edition studio  the PC atelier (add --with fabrics-8k for 8K fabrics)
+fdesigner share-ai                on the PC: let the Pi use its AI (asks first; --stop undoes)
+fdesigner use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this computer again)
 ```
 
 ## Before you stitch good fabric
@@ -222,17 +235,17 @@ starting points, not guarantees.
 
 ```
 python3 -m pytest tests      # needs python3-pytest
-./build.sh                   # makes dist/hearthmark_<version>_all.deb
+./build.sh                   # makes dist/fdesigner-studio_<version>_all.deb
 ```
 
 ## License
 
-Hearthmark is free software under the GNU General Public License version 3 or later, and comes
+Fdesigner Studio is free software under the GNU General Public License version 3 or later, and comes
 with **no warranty**. It bundles two MIT-licensed libraries in `third_party/`:
 [pyembroidery](https://github.com/EmbroidePy/pyembroidery) (machine file formats) and
 [svgelements](https://github.com/meerk40t/svgelements) (SVG reading). The stitch methods follow
 widely documented machine embroidery practice, as also described by the
 [Ink/Stitch](https://inkstitch.org) project.
 
-Hearthmark is an original program. It is not affiliated with, and does not copy, any commercial
+Fdesigner Studio is an original program. It is not affiliated with, and does not copy, any commercial
 design or embroidery software.

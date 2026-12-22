@@ -230,12 +230,12 @@ class PatternDialog(QDialog):
         try:
             self.choose(patterns.from_code(QApplication.clipboard().text()))
         except Exception:  # noqa: BLE001
-            QMessageBox.information(self, "Paste code", "The clipboard doesn't hold a Hearthmark pattern code.")
+            QMessageBox.information(self, "Paste code", "The clipboard doesn't hold a Fdesigner Studio pattern code.")
 
     def _save_picture(self):
         from .dialogs import choose_picture_size
         path, flt = QFileDialog.getSaveFileName(
-            self, "Save pattern", os.path.join(os.path.expanduser("~/Hearthmark/Exports"), patterns.describe(self.current)),
+            self, "Save pattern", os.path.join(__import__("hearthmark.paths", fromlist=["x"]).sub("Exports"), patterns.describe(self.current)),
             "Color picture, one tile (*.png);;Height map, 16-bit, one tile (*.png)")
         if not path:
             return

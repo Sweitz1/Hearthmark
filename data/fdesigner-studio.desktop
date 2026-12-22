@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Fdesigner Studio
+GenericName=Fashion designer engineering studio suite
+Comment=Design clothing, sewing patterns, embroidery, leather stamps and 3D-printed tools
+Exec=fdesigner open %f
+Icon=fdesigner-studio
+Terminal=false
+Categories=Graphics;VectorGraphics;
+MimeType=application/x-hearthmark;application/x-fdesigner-pattern;image/svg+xml;image/png;image/jpeg;
+Keywords=fashion;sewing;pattern;embroidery;stitch;DST;PES;design;leather;plotter;
+StartupWMClass=fdesigner-studio

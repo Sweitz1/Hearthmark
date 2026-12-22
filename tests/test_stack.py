@@ -53,7 +53,7 @@ def test_setup_asks_first_and_records_edition(tmp_path, monkeypatch):
 def test_fashion_rules():
     pat = sewing.new_pattern("S", "skirt")
     a, steps, src = fashion.ask("How much ease should a velvet top have?", pat, use_ai=False)
-    assert steps == [] and "Ease" in a and src == "Hearthmark's sewing notes"
+    assert steps == [] and "Ease" in a and src == "Fdesigner Studio's sewing notes"
     a, steps, src = fashion.ask("A-line, 12 cm flare in chiffon, add a 15 g per metre hem chain, show me a twirl",
                                 pat, use_ai=False)
     assert [s.action for s in steps] == ["option", "fabric", "hem", "move"]

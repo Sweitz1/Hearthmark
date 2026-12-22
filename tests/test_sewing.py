@@ -15,7 +15,7 @@ from bodymesh import body  # noqa: E402
 from hearthmark import devices, scan, sewing  # noqa: E402
 
 
-@pytest.mark.parametrize("garment", list(sewing.GARMENTS))
+@pytest.mark.parametrize("garment", [g for g in sewing.GARMENTS if g != "imported"])
 def test_every_size_drafts_valid_pieces(garment):
     for chart, (_label, sizes) in sewing.SIZE_CHARTS.items():
         for size in sizes:

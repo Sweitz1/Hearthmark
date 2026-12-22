@@ -256,7 +256,7 @@ def _orient(verts, tris):
     return tris if vol > 0 else tris[:, ::-1].copy()
 
 
-def stl_bytes(verts, tris, name="Hearthmark"):
+def stl_bytes(verts, tris, name="Fdesigner Studio"):
     tris = _orient(verts, tris)
     v0, v1, v2 = verts[tris[:, 0]], verts[tris[:, 1]], verts[tris[:, 2]]
     n = np.cross(v1 - v0, v2 - v0)
@@ -272,13 +272,13 @@ def stl_bytes(verts, tris, name="Hearthmark"):
 def obj_text(verts, tris):
     tris = _orient(verts, tris)
     out = io.StringIO()
-    out.write("# Hearthmark relief, millimetres\n")
+    out.write("# Fdesigner Studio relief, millimetres\n")
     np.savetxt(out, verts, fmt="v %.4f %.4f %.4f")
     np.savetxt(out, tris + 1, fmt="f %d %d %d")
     return out.getvalue()
 
 
-def threemf_bytes(verts, tris, name="Hearthmark"):
+def threemf_bytes(verts, tris, name="Fdesigner Studio"):
     """3MF (the 3D printing format of PrusaSlicer, Cura, Bambu Studio and Windows 3D Builder)."""
     tris = _orient(verts, tris)
     vs = "".join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % tuple(v) for v in verts)

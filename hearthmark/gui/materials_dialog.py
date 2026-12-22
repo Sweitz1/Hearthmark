@@ -350,7 +350,7 @@ class MaterialDialog(QDialog):
         m = self.item
         name = (m.get("name") or m.get("id") or "material").replace("/", "-")
         path, flt = QFileDialog.getSaveFileName(
-            self, "Save material", os.path.join(os.path.expanduser("~/Hearthmark/Exports"), name),
+            self, "Save material", os.path.join(__import__("hearthmark.paths", fromlist=["x"]).sub("Exports"), name),
             "Color picture with light and shadow (*.png);;Color picture, flat (*.png);;Height map, 16-bit (*.png)")
         if not path:
             return

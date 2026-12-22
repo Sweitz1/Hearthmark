@@ -256,8 +256,11 @@ def make_pdf(pat, path, units="cm", designer="", with_render=True):
     story.append(PageBreak())
     # 3. bill of materials
     story.append(Paragraph("Bill of materials (%s)" % act["name"], H2))
-    rows = [["Item", "Details", "Quantity", "Cost"]] + [[Paragraph(a, small), Paragraph(b, small), Paragraph(c, small), ""]
-                                                       for a, b, c in bill_of_materials(pat)]
+    from . import inventory
+    pr = inventory.prices()
+    rows = [["Item", "Details", "Quantity", "Cost (your prices)"]] + \
+        [[Paragraph(a, small), Paragraph(b, small), Paragraph(c, small), inventory.bom_cost(a, b, c, pr)]
+         for a, b, c in bill_of_materials(pat)]
     story.append(Table(rows, colWidths=[45 * mm, 120 * mm, 70 * mm, 25 * mm], style=grid, repeatRows=1))
     story.append(PageBreak())
     # 4. cut list and construction

@@ -459,6 +459,12 @@ printer PDF on Letter or A4 pages (print at 100 %, measure the 10 cm and 4 inch 
 together by their letters and numbers), an HP-GL plot file, SVG, DXF for other pattern software and the
 cutting layout. <b>Send to my plotter</b> sends it to a plotter set up in <i>My machines</i>. These are
 basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
+<h3>Appliqué, cut files and threads</h3>
+<p>Set an area's stitch to <b>Appliqué</b>: the machine sews a placement line and stops (lay the patch
+fabric), sews the tack-down and stops (trim close), then covers the edge with satin. <b>Cutter or laser
+file</b> saves outlines as SVG, DXF or PLT at true size, for laser, vinyl and fabric cutters.
+<b>My threads and prices</b> keeps your spools and prices, checks what each needle needs, and estimates
+the cost of thread and stabilizer.</p>
 <h3>Colorways and tech packs</h3>
 <p>Under <b>Colorways</b> on a sewing pattern, add colorways and click a colour to change the main fabric,
 lining, contrast or thread. The colorway shown is used by See it move. <b>Tech pack PDF</b> saves a

@@ -1,9 +1,10 @@
 """Sending designs out: machine embroidery files, the thread sheet PDF, SVG and PNG."""
 import datetime
 import io
+import math
 import os
 
-from . import __version__, colors, fabrics, hoops, render
+from . import __version__, colors, fabrics, hoops, inventory, render
 from .stitches import STITCH, JUMP, TRIM
 
 # Who the file is for -> file type. The first one is the safe default for multi-needle machines.
@@ -27,15 +28,20 @@ def to_pattern(plan, design):
     p = pyembroidery.EmbPattern()
     p.extras["name"] = design.name[:16]
     first = True
+    prev = None
     for block in plan.blocks:
-        t = pyembroidery.EmbThread()
-        t.set_hex_color(block.color)
-        t.description = "%s (needle %d)" % (colors.thread_name(block.color), block.needle)
-        t.catalog_number = str(block.needle)
-        p.add_thread(t)
+        same_thread = prev is not None and prev.stop and prev.needle == block.needle
+        if not same_thread:
+            t = pyembroidery.EmbThread()
+            t.set_hex_color(block.color)
+            t.description = "%s (needle %d)" % (colors.thread_name(block.color), block.needle)
+            t.catalog_number = str(block.needle)
+            p.add_thread(t)
         if not first:
-            p.add_command(pyembroidery.COLOR_CHANGE)
+            # an appliqué stop on the same needle is a STOP; anything else is a colour change
+            p.add_command(pyembroidery.STOP if prev.stop and prev.needle == block.needle else pyembroidery.COLOR_CHANGE)
         first = False
+        prev = block
         for x, y, cmd in block.points:
             X, Y = (x - cx) * 10.0, (y - cy) * 10.0
             if cmd == STITCH:
@@ -84,7 +90,7 @@ def thread_sheet_pdf(plan, design, path):
                                                  (b[3] - b[1]) / 25.4) if b else "empty"
     facts = [("Design size", size), ("Hoop", hoop_label), ("Fabric", fab.name),
              ("Stitches", "{:,}".format(plan.stitch_count())), ("Color changes", str(plan.color_changes())),
-             ("Trims", str(plan.trims())), ("Sewing time", "about %d minutes" %
+             ("Trims", str(plan.trims())), ("Appliqu\u00e9 stops", str(plan.stops())), ("Sewing time", "about %d minutes" %
                                             max(1, round(plan.minutes())))]
     c.setFont("Helvetica", 10)
     for k, v in facts:
@@ -109,6 +115,7 @@ def thread_sheet_pdf(plan, design, path):
     used = {}
     for blk in plan.blocks:
         used[blk.needle] = used.get(blk.needle, 0) + blk.stitch_count()
+    use = inventory.thread_use(plan)
     for n in range(1, colors.NEEDLES + 1):
         col = design.needles.get(n)
         c.setFont("Helvetica", 10)
@@ -118,8 +125,8 @@ def thread_sheet_pdf(plan, design, path):
             c.setFillColorRGB(r / 255, g / 255, bb / 255)
             c.rect(m + 0.8 * inch, y - 3, 0.35 * inch, 12, fill=1, stroke=1)
             c.setFillColorRGB(0, 0, 0)
-            c.drawString(m + 1.25 * inch, y, "%s  %s  ·  %s stitches" % (colors.thread_name(col), col,
-                                                                           "{:,}".format(used.get(n, 0))))
+            c.drawString(m + 1.25 * inch, y, "%s  %s  ·  %s stitches  ·  about %d m" % (
+                colors.thread_name(col), col, "{:,}".format(used.get(n, 0)), math.ceil(use.get(n, (0, 0, 0))[1])))
         else:
             c.setFillColorRGB(0.5, 0.5, 0.5)
             c.drawString(m + 0.8 * inch, y, "not used")
@@ -145,7 +152,14 @@ def thread_sheet_pdf(plan, design, path):
     c.drawString(m, y, "Before you stitch")
     y -= 16
     c.setFont("Helvetica", 10)
-    for note in fab.notes + ("Stitch a test on a scrap of the same fabric first.",):
+    total, _rows = inventory.embroidery_cost(plan)
+    stops = [b.stop for b in plan.blocks if b.stop]
+    if stops:
+        stops = ["Appliqu\u00e9: cut the patch fabric a little bigger than the shape, and keep curved scissors near."] + \
+            ["Machine stop %d: %s" % (i, t) for i, t in enumerate(stops, 1)]
+    checks = [t for ok, t in inventory.check(plan) if not ok]
+    cost = ("Thread and stabilizer for one sewing: about %s (your prices in My prices)." % inventory.money(total),)
+    for note in tuple(stops) + tuple(checks) + cost + fab.notes + ("Stitch a test on a scrap of the same fabric first.",):
         for i, chunk in enumerate(_wrap(note, 100)):
             c.drawString(m, y, ("•  " if i == 0 else "    ") + chunk)
             y -= 13

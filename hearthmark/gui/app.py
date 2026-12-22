@@ -33,7 +33,8 @@ CARDS = [
     ("projects", "My projects", "One folder per job; make everything at once", True),
 ]
 
-STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only")]
+STITCH_LABELS = [("auto", "Automatic"), ("fill", "Fill"), ("satin", "Satin"), ("outline", "Outline only"),
+                 ("applique", "Appliqu\u00e9 (a fabric patch)")]
 
 OPEN_FILTER = ("Everything Fdesigner Studio opens (*.hmk *.hmp *.json *.svg *.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp %s);;"
                "Fdesigner Studio designs (*.hmk);;Sewing patterns (*.hmp);;GarmentCode patterns (*.json);;Drawings (*.svg);;Pictures (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp);;"
@@ -423,7 +424,14 @@ class Workspace(QWidget):
         self.draw_export.clicked.connect(self.win.export_picture)
         self.send_machine = QPushButton("Send to my embroidery machine")
         self.send_machine.clicked.connect(self.win.send_to_embroidery)
-        for b in (self.make_btn, self.play_btn, self.export_btn, self.send_machine, self.stitch_picture, self.draw_export):
+        self.cut_btn = QPushButton("Cutter or laser file (SVG, DXF, PLT)")
+        self.cut_btn.setToolTip("Outlines for a vinyl, fabric or laser cutter; appliqu\u00e9 patches can be cut before stitching")
+        self.cut_btn.clicked.connect(self.win.export_cut_file)
+        self.threads_btn = QPushButton("My threads and prices")
+        self.threads_btn.setToolTip("Spools at home, what this design needs, and what it costs")
+        self.threads_btn.clicked.connect(self.win.open_threads)
+        for b in (self.make_btn, self.play_btn, self.export_btn, self.send_machine, self.stitch_picture, self.draw_export,
+                  self.cut_btn, self.threads_btn):
             self.right.addWidget(b)
 
     def set_tool(self, key):
@@ -1442,6 +1450,39 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(self, "Saved", "Saved:\n" + "\n".join(done) +
                                 "\n\nIf this is a USB stick, eject it safely before unplugging it.")
+
+    def open_threads(self):
+        from .threads_dialog import ThreadsDialog
+        plan = None
+        if self.design and self.design.shapes:
+            try:
+                plan = stitches.plan(self.design)
+            except Exception:  # noqa: BLE001
+                plan = None
+        dlg = ThreadsDialog(self, plan)
+        dlg.exec()
+        return dlg
+
+    def export_cut_file(self, path=None, which=None):
+        from .. import cutfile
+        if which is None:
+            has_app = any(sh.stitch == "applique" for sh in self.design.shapes)
+            which = "applique" if has_app and QMessageBox.question(
+                self, "Cut file", "Cut only the appliqu\u00e9 patches (to cut the fabric before stitching)?") == \
+                QMessageBox.Yes else "areas"
+        if path is None:
+            path, _ = QFileDialog.getSaveFileName(
+                self, "Cutter or laser file", os.path.join(home_folder("Exports"), self.design.name + " cut.svg"),
+                "Laser and craft cutters (*.svg);;CAD and laser (*.dxf);;Vinyl and pattern cutters, HP-GL (*.plt)")
+            if not path:
+                return None
+        try:
+            path, n = cutfile.write(self.design, path, which, "laser" if path.lower().endswith((".svg", ".dxf")) else "blade")
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Cut file", str(e))
+            return None
+        self.statusBar().showMessage("Saved %s: %d cut lines at true size." % (os.path.basename(path), n), 8000)
+        return path
 
     def export_picture(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save as picture", os.path.join(home_folder("Exports"), self.design.name),

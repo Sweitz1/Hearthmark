@@ -24,7 +24,7 @@ FORMAT = "hearthmark-design"
 FORMAT_VERSION = 1
 HISTORY_KEEP = 20
 
-STITCH_KINDS = ("auto", "fill", "satin", "outline")
+STITCH_KINDS = ("auto", "fill", "satin", "outline", "applique")
 
 
 def new_id():

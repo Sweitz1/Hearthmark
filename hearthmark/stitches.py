@@ -30,6 +30,7 @@ class Block:
     needle: int
     shape_id: str = ""
     points: list = field(default_factory=list)     # (x, y, command)
+    stop: str = ""                                 # the machine stops after this block: why (appliqué steps)
 
     def stitch_count(self):
         return sum(1 for p in self.points if p[2] == STITCH)
@@ -63,9 +64,13 @@ class StitchPlan:
             for p in b.points:
                 yield b, p
 
+    def stops(self):
+        return sum(1 for b in self.blocks if b.stop)
+
     def minutes(self, speed=800):
-        """Rough sewing time at `speed` stitches per minute, plus 15 s per trim or color change."""
-        return self.stitch_count() / speed + (self.trims() + self.color_changes()) * 0.25
+        """Rough sewing time at `speed` stitches per minute, plus 15 s per trim or color change and
+        about 2 minutes at each appliqué stop (placing or trimming fabric)."""
+        return self.stitch_count() / speed + (self.trims() + self.color_changes()) * 0.25 + self.stops() * 2.0
 
 
 # ---------------------------------------------------------------- helpers
@@ -314,6 +319,28 @@ def _join_runs(runs):
     return out
 
 
+APPLIQUE_BORDER = 3.0     # mm wide satin over the raw edge
+
+
+def applique_steps(shape, fab):
+    """The three runs of an appliqué: placement line, tack-down, satin cover. Each is (runs, stop note)."""
+    polys = [p for p in _polys(shape.geometry) if p.area >= 1.0]
+    rings = [LineString(r.coords) for p in polys for r in (p.exterior, *p.interiors)]
+    place = [running(r, fab.run_stitch) for r in rings]
+    tack = []
+    for p in polys:
+        for q in _polys(p.buffer(-0.8, join_style=2)):
+            tack.append(running(LineString(q.exterior.coords), fab.run_stitch))
+        tack.append(running(LineString(p.exterior.coords), 2.0))
+    cover = []
+    for r in rings:
+        cover.append(running(r, fab.run_stitch))                         # underlay for the border
+        cover.append(satin_line(r, APPLIQUE_BORDER + 2 * fab.pull_comp, fab.satin_spacing))
+    return [(place, "Place the appliqu\u00e9 fabric over the stitched outline (spray or pins), then continue."),
+            (tack, "Trim the appliqu\u00e9 fabric close to the stitching (curved scissors), then continue."),
+            (cover, "")]
+
+
 def plan(design):
     """Make the full stitch plan for a design."""
     fab = fabrics.get(design.fabric)
@@ -331,6 +358,13 @@ def plan(design):
         if sh.is_area and sh.stitch != "outline":
             acc = sh.geometry if acc is None else acc.union(sh.geometry)
     for shape, covered in zip(design.shapes, covers):
+        if shape.stitch == "applique" and shape.is_area:
+            needle = design.needle_for(shape.color) or 1
+            for runs, stop in applique_steps(shape, fab):
+                block = Block(color=shape.color, needle=needle, shape_id=shape.id, stop=stop)
+                result.blocks.append(block)
+                _add_groups(block, _join_runs(runs))
+            continue
         runs = _join_runs(shape_runs(shape, fab, covered))
         # split into groups that are sewn without a trim
         groups, cur = [], []
@@ -346,7 +380,7 @@ def plan(design):
         if not groups:
             continue
         needle = design.needle_for(shape.color) or 1
-        if result.blocks and result.blocks[-1].color.lower() == shape.color.lower():
+        if result.blocks and result.blocks[-1].color.lower() == shape.color.lower() and not result.blocks[-1].stop:
             block = result.blocks[-1]
         else:
             block = Block(color=shape.color, needle=needle, shape_id=shape.id)
@@ -365,6 +399,32 @@ def plan(design):
                 block.points.append((x, y, STITCH))
                 prev = (x, y)
     return result
+
+
+def _add_groups(block, runs):
+    groups, cur = [], []
+    for run in runs:
+        if run is None:
+            if cur:
+                groups.append(cur)
+            cur = []
+        else:
+            cur = cur + run if cur else list(run)
+    if cur:
+        groups.append(cur)
+    for pts in groups:
+        pts = _tie(_tie(pts, True), False)
+        if block.points:
+            last = block.points[-1]
+            block.points.append((last[0], last[1], TRIM))
+        block.points.append((pts[0][0], pts[0][1], JUMP))
+        prev = pts[0]
+        block.points.append((prev[0], prev[1], STITCH))
+        for x, y in pts[1:]:
+            if math.dist(prev, (x, y)) < MIN_STITCH and not _is_tie(prev, (x, y)):
+                continue
+            block.points.append((x, y, STITCH))
+            prev = (x, y)
 
 
 def _is_tie(a, b):

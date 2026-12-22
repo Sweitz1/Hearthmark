@@ -9,6 +9,21 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.16 adds four roadmap items:
+
+* **Appliqué**: set an area's stitch to *Appliqué*. It sews a placement line, stops so you can lay
+  the patch fabric, sews the tack-down, stops so you can trim, then covers the raw edge with a 3 mm
+  satin. The stops are real machine stops in the file, and the thread sheet lists them.
+* **Cutter and laser files**: *Cutter or laser file* saves the design's outlines at true size as SVG
+  (laser and craft cutters), DXF (CAD and laser) or HP-GL .plt (vinyl and pattern cutters; send it
+  through My machines like a plotter). Choose appliqué patches only to cut the fabric before stitching.
+  Command: `fdesigner cutfile design.hmk -o patch.svg --applique`.
+* **My threads**: the spools at home with metres left. Each design shows what every needle needs,
+  matched to your nearest spool, with a warning when one is short or missing; *I sewed it* takes the
+  thread off. Command: `fdesigner threads design.hmk`.
+* **Cost estimates** from your own prices (thread, stabilizer, zips, fabric per metre) on the thread
+  sheet and in the tech pack's bill of materials.
+
 Version 0.15 adds **colorways and tech packs**. Give a pattern several colorways (main fabric,
 lining, contrast, thread); the one shown colours See it move. **Tech pack PDF** makes the document a
 sewist or small workroom needs: a cover with the cut pieces in the colorway, a still of the garment

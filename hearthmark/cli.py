@@ -140,6 +140,33 @@ def cmd_setup(a):
     return stack.setup(ed, a.yes, extras=tuple(a.with_ or ()))
 
 
+def cmd_cutfile(a):
+    from . import cutfile
+    from .model import Design
+    d = Design.load(a.design)
+    path, n = cutfile.write(d, a.output, "applique" if a.applique else "areas", a.tool)
+    print("Saved %s: %d cut lines at true size." % (path, n))
+    return 0
+
+
+def cmd_threads(a):
+    from . import inventory, stitches
+    from .model import Design
+    d = Design.load(a.design)
+    plan = stitches.plan(d)
+    for ok, line in inventory.check(plan):
+        print(("OK   " if ok else "FIX  ") + line)
+    total, rows = inventory.embroidery_cost(plan)
+    for item, c in rows:
+        print("     %-34s %s" % (item, inventory.money(c)))
+    print("     %-34s %s  (set your prices in %s)" % ("In all", inventory.money(total),
+                                                     inventory._file("Prices.json")))
+    if a.use:
+        inventory.use_up(plan)
+        print("Taken off your spools.")
+    return 0
+
+
 def cmd_use_ai(a):
     from . import stack
     return stack.use_ai(a.address)
@@ -206,6 +233,16 @@ def main(argv=None):
     su.add_argument("--with", dest="with_", action="append", choices=[p["key"] for p in __import__(
         "hearthmark.stack", fromlist=["x"]).PACKS if p["optional"]], help="add an optional pack, such as fabrics-8k")
     su.set_defaults(func=cmd_setup)
+    cf = sub.add_parser("cutfile", help="Cut file for a vinyl, fabric or laser cutter (SVG, DXF or PLT)")
+    cf.add_argument("design", help="a .hmk design")
+    cf.add_argument("-o", "--output", required=True, help="file to write: .svg, .dxf or .plt")
+    cf.add_argument("--applique", action="store_true", help="only the appliqué patches")
+    cf.add_argument("--tool", choices=["blade", "laser"], default="blade")
+    cf.set_defaults(func=cmd_cutfile)
+    th = sub.add_parser("threads", help="Thread each needle needs, checked against My threads, with the cost")
+    th.add_argument("design", help="a .hmk design")
+    th.add_argument("--use", action="store_true", help="take the thread used off your spools")
+    th.set_defaults(func=cmd_threads)
     ua = sub.add_parser("use-ai", help="Use the AI on another computer (your PC), or 'local' for this one")
     ua.add_argument("address", help="the PC's address, such as 192.168.1.20, or local")
     ua.set_defaults(func=cmd_use_ai)

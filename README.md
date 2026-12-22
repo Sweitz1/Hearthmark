@@ -18,8 +18,9 @@ twirls or sways; drapes hang from a rod in still air, a breeze or a gust from an
 
 The cloth is a position-based mass-spring simulation in numpy (no graphics card needed), with air
 drag across the fabric's surface. It shows tendencies (a heavier hem flares later and swings with
-more momentum, light fabric flutters), not laboratory-exact drape. Skirts and drapes move in this
-version; tops and trousers come next.
+more momentum, light fabric flutters), not laboratory-exact drape. Skirts, drapes, tops (with
+sleeves that follow the arms) and trousers all move. With the Studio engines, NVIDIA Warp runs it
+on the graphics card, with a Studio detail setting four times finer.
 
 Version 0.9 went **from measurements to the pattern on the plotter**. *Sew clothing or drapes* drafts
 pattern pieces (fitted top with sleeves, skirt, trousers, drapes with lining and tie-backs) with seam

@@ -226,10 +226,10 @@ def test_motion_page(tmp_path, monkeypatch):
         mp.tick()
     mp.show_numbers()
     assert "A: no hem weight" in mp.numbers.text() and "B: hem chain" in mp.numbers.text()
-    pg.garments.buttons()[2].click()                          # trousers do not move yet: body only
+    pg.garments.buttons()[2].click()                          # trousers move too
     pg.see_it_move()
     mp.timer.stop()
-    assert not mp.sims and "come next" in mp.numbers.text()
+    assert len(mp.sims) == 2 and mp.sims[0].c.pin_bone is not None
     mp.go_back()
     assert w.stack.currentWidget() is pg
     w.close()

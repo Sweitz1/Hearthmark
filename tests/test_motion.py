@@ -108,8 +108,22 @@ def test_drapes_and_exports(tmp_path):
     assert (tmp_path / "m.gif").stat().st_size > 1000
     obj = motion.obj_text(motion.simulation_for(_skirt(), motion.Setup(), "draft"))
     assert obj.count("\no ") == 2 and "\nf " in obj
-    try:
-        motion.simulation_for(sewing.new_pattern("T", "trousers"), motion.Setup(), "draft")
-        raise AssertionError("trousers should not move yet")
-    except ValueError:
-        pass
+
+
+def test_tops_and_trousers_move():
+    for g in ("bodice", "trousers"):
+        pat = sewing.new_pattern("T", g)
+        sim = motion.simulation_for(pat, motion.Setup(fabric="linen", motion="walk"), "draft", engine="numpy")
+        for _ in range(15):
+            sim.step()
+        c = sim.c
+        assert np.isfinite(c.x).all()
+        stretch = np.linalg.norm(c.x[c.links[:, 0]] - c.x[c.links[:, 1]], axis=1) / c.rest
+        assert np.percentile(stretch, 99) < 1.5                 # the fabric is not torn apart
+        b = sim.body
+        if g == "bodice":                                       # long sleeves reach the wrists
+            assert c.x[:, 2].min() < b.P["l_elbow"][2]
+            assert set(c.pin_bone) == {"chest", "l_shoulder", "r_shoulder"}
+        else:                                                   # trouser hems near the floor
+            assert np.mean(c.x[c.hem, 2]) < 0.15
+            assert set(c.pin_bone) == {"pelvis", "l_hip", "r_hip"}

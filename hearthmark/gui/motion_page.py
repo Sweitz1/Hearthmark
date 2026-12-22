@@ -196,8 +196,20 @@ class MotionPage(QWidget):
         self.quality = QComboBox()
         for k, label in (("draft", "Quick (for older computers)"), ("normal", "Normal"), ("fine", "Fine (slow)")):
             self.quality.addItem(label, k)
+        from .. import gpu_cloth
+        eng = motion.best_engine()
+        if eng == "warp" and gpu_cloth.has_card():
+            self.quality.addItem("Studio: 4 times the detail (graphics card)", "studio")
+            where = "Runs on the graphics card (%s)." % gpu_cloth.device_name()
+        elif eng == "warp":
+            where = "Runs on the processor with the Warp engine (no graphics card found)."
+        else:
+            where = "Runs on the processor."
         self.quality.activated.connect(self.rebuild)
         f.addRow("Detail", self.quality)
+        self.engine_note = QLabel(where)
+        self.engine_note.setWordWrap(True)
+        f.addRow("", self.engine_note)
         L.addWidget(g)
         g = QGroupBox("Compare side by side")
         gl = QVBoxLayout(g)

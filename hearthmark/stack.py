@@ -62,7 +62,9 @@ ENGINES_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "hearthma
 ENGINES = [
     ("trimesh", "trimesh", "MIT", 10, "opens GLB, glTF, 3MF, OFF and DAE body scans from phone and booth scanners"),
     ("manifold3d", "manifold3d", "Apache-2.0", 5, "repairs scans into one closed body before measuring"),
+    ("NVIDIA Warp", "warp", "Apache-2.0", 400, "runs See it move on the graphics card: faster, and 4 times the detail"),
 ]
+PIP_NAMES = {"warp": "warp-lang"}
 
 # Asset packs: CC0 materials from ambientCG, sizes measured from its catalog in December 2026.
 # Every downloaded material keeps an info.json with its source, license and credit.
@@ -542,7 +544,7 @@ def install_engines(run=subprocess.call, out=print):
         if run(["python3", "-m", "venv", "--system-site-packages", ENGINES_DIR]) != 0:
             out("Could not make the engines folder (is python3-venv installed?).")
             return 1
-    return run([py, "-m", "pip", "install", "--upgrade"] + [e[1] for e in ENGINES])
+    return run([py, "-m", "pip", "install", "--upgrade"] + [PIP_NAMES.get(e[1], e[1]) for e in ENGINES])
 
 
 OLLAMA_INSTALL = "curl -fsSL https://ollama.com/install.sh | sh"     # Ollama's own installer

@@ -169,7 +169,7 @@ def test_studio_packs_engines_and_space(tmp_path, monkeypatch):
     assert stack.setup("studio", yes=True, run=run, out=said.append, gpu=gpu, rel=rel, free=500,
                        pack=lambda p, prog: got.append(p["key"]) or p["count"]) == 0
     assert ["python3", "-m", "venv", "--system-site-packages", stack.ENGINES_DIR] in calls
-    assert calls[-1][-2:] == ["trimesh", "manifold3d"]
+    assert calls[-1][-3:] == ["trimesh", "manifold3d", "warp-lang"]
     assert got == ["fabrics-4k", "leather-4k", "metal-wood-2k"]
     assert any("CC0" in l for l in said) and any("GPL-3.0" in l for l in said)
     # a pack keeps each material's license, skips what is already there
@@ -199,3 +199,23 @@ def test_scan_formats_through_trimesh(tmp_path):
     trimesh.Trimesh(v, f, process=False).export(str(tmp_path / "scan.glb"))
     m, got, est, notes = scan.measure_file(str(tmp_path / "scan.glb"))
     assert abs(m["bust"] - truth["bust"]) < 15 and abs(m["hip"] - truth["hip"]) < 15
+
+
+def test_cloth_on_warp_matches_numpy():
+    import pytest
+    from hearthmark import gpu_cloth, motion
+    if not gpu_cloth.warp():
+        pytest.skip("warp not installed")
+    pat = sewing.new_pattern("S", "skirt")
+    pat["options"]["flare"] = 120
+    out = {}
+    for eng in ("numpy", "warp"):
+        sim = motion.simulation_for(pat, motion.Setup(fabric="chiffon", motion="twirl",
+                                                      weight=motion.HemWeight("chain", 15)), "draft", engine=eng)
+        for _ in range(30):
+            sim.step()
+        out[eng] = sim.summary()
+    a, b = out["numpy"], out["warp"]
+    assert a["weight_g"] == b["weight_g"]
+    for k in ("flare_avg_cm", "flare_max_cm", "hem_height_cm"):
+        assert abs(a[k] - b[k]) < 1.0, (k, a, b)

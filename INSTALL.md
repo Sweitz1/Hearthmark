@@ -33,15 +33,15 @@ the ZIP from the GitHub page instead and unzip it into your home folder.
 cd ~/hearthmark && ./build.sh
 ```
 
-You should see a line ending in `hearthmark_0.12.0_all.deb`.
+You should see a line ending in `hearthmark_0.13.0_all.deb`.
 
 ## Step 4: Install it
 
 ```
-sudo apt install -y ./dist/hearthmark_0.12.0_all.deb
+sudo apt install -y ./dist/hearthmark_0.13.0_all.deb
 ```
 
-You should see `Setting up hearthmark (0.12.0) ...`.
+You should see `Setting up hearthmark (0.13.0) ...`.
 
 ## Step 5: Check it
 

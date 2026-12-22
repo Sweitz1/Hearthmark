@@ -483,7 +483,8 @@ the thread and the stabilizer that stays in, makes the embroidered area stiffer 
 little, as real stitching does. Tick <b>Compare side by side</b> to see a second hem weight (or no
 embroidery) next to it, with the garment's weight, how far the hem flares and how much it flutters.
 Save a video (MP4 with ffmpeg, otherwise an animated GIF) or the moment as a 3D model for Blender.
-Skirts and drapes move in this version; tops and trousers come next.</p>
+Skirts, drapes, tops with sleeves and trousers all move. With a graphics card (Studio edition) it runs
+there, and a finer <b>Studio</b> detail appears.</p>
 <h3>Mood board</h3>
 <p>Each project has a <b>Mood board</b> for the collection: pin pictures (or drag them in from
 the file manager), color swatches, material swatches, notes and the project's own designs.

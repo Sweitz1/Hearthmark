@@ -432,11 +432,16 @@ class Cloth:
     tris: np.ndarray = None
     embroidered: np.ndarray = None
     tether_len: np.ndarray = None  # longest allowed distance from the top of each column
+    tether_top: np.ndarray = None  # index of the top of each point's column (several pieces)
+    pin_bone: np.ndarray = None    # joint name per pin (tops and trousers hang from several bones)
+
+    def tops(self):
+        return self.tether_top if self.tether_top is not None else np.arange(len(self.x)) % self.cols
 
     def tether(self, p):
         """Long-range limits: no point may hang further from the top of its column than the
         fabric between them is long, so heavy fabric and hem weights cannot stretch it."""
-        top = p[np.arange(len(p)) % self.cols]
+        top = p[self.tops()]
         d = p - top
         L = np.linalg.norm(d, axis=1)
         over = L > self.tether_len
@@ -537,6 +542,124 @@ def skirt_cloth(body, circ_waist, circ_hip, circ_hem, hip_drop, length, fabric="
     return cl
 
 
+def tube_cloth(body, bone, rings, gsm, bend, rows, cols, color, centre=(0.0, 0.0)):
+    """A tube hung from one bone: rings = [(z in the bone's frame, girth, width/depth ratio), ...]
+    from the top down. The top ring is pinned to the bone."""
+    zs = np.array([r[0] for r in rings])
+    u = np.linspace(0, 1, rows)
+    src = np.linspace(0, 1, len(rings))
+    z = np.interp(u, src, zs)
+    circ = np.interp(u, src, [r[1] for r in rings])
+    ratio = np.interp(u, src, [r[2] for r in rings])
+    local = []
+    for r in range(rows):
+        rad = circ[r] / (2 * math.pi)
+        for c in range(cols):
+            a = 2 * math.pi * c / cols
+            local.append((centre[0] + rad * math.sin(a) * ratio[r], centre[1] + rad * math.cos(a) / ratio[r], z[r]))
+    local = np.array(local)
+    links, K, tris = _grid_links(rows, cols, True, max(0.005, bend))
+    P, R = body.P[bone], body.R[bone]
+    x = P + local @ R.T
+    rest = np.linalg.norm(x[links[:, 0]] - x[links[:, 1]], axis=1)
+    seg = np.r_[0.0, np.linalg.norm(np.diff(x[::cols], axis=0), axis=1)]
+    ds = np.diff(z).__abs__().mean() if rows > 1 else 0.01
+    area = np.repeat(circ / cols * ds, cols)
+    mass = area * gsm / 1000.0
+    pins = np.arange(cols)
+    cl = Cloth(x.copy(), np.zeros_like(x), mass, rows, cols, True, links, rest, K, pins, local[pins], area,
+               np.arange((rows - 1) * cols, rows * cols), color, tris)
+    down = np.cumsum(seg)                                   # fabric length from the top ring, per row
+    cl.tether_len = np.repeat(down, cols) * 1.01 + 1e-6
+    cl.pin_bone = np.array([bone] * cols)
+    return cl
+
+
+def merge_cloths(parts, hem_parts=None):
+    """One cloth from several pieces (a top and its sleeves, the legs of trousers)."""
+    hem_parts = range(len(parts)) if hem_parts is None else hem_parts
+    off = np.cumsum([0] + [len(p.x) for p in parts])
+    cat = lambda f: np.concatenate([f(p, o) for p, o in zip(parts, off)])  # noqa: E731
+    first = parts[0]
+    cl = Cloth(cat(lambda p, o: p.x), cat(lambda p, o: p.v), cat(lambda p, o: p.mass), first.rows, first.cols,
+               True, cat(lambda p, o: p.links + o), cat(lambda p, o: p.rest), cat(lambda p, o: p.stiff),
+               cat(lambda p, o: p.pins + o), cat(lambda p, o: p.pin_local), cat(lambda p, o: p.area),
+               np.concatenate([parts[k].hem + off[k] for k in hem_parts]), first.color,
+               cat(lambda p, o: p.tris + o))
+    cl.tether_len = cat(lambda p, o: p.tether_len)
+    cl.tether_top = cat(lambda p, o: p.tops() + o)
+    cl.pin_bone = cat(lambda p, o: p.pin_bone)
+    if any(p.embroidered is not None for p in parts):
+        cl.embroidered = cat(lambda p, o: p.embroidered if p.embroidered is not None else np.zeros(len(p.x), bool))
+    return cl
+
+
+def top_cloth(body, m, o, fabric="lawn", gsm=None, weight=None, rows=24, cols=48, emb=None):
+    """A top: the body from the shoulders to the hip, and sleeves hung from the shoulders."""
+    label, g, bend, color = FABRICS[fabric]
+    gsm = gsm or g
+    weight = weight or HemWeight()
+    mm = lambda k: m[k] / 1000.0  # noqa: E731
+    neck_h = body.waist_h + mm("back_length")
+    under_h = neck_h - mm("armhole_depth")
+    sh = 0.55 * (neck_h - under_h)
+    sw = mm("across_back") / 2 + 0.035
+    bust = mm("bust") + o.get("bust_ease", 80) / 1000
+    waist = mm("waist") + o.get("waist_ease", 30) / 1000
+    hip = mm("hip") + o.get("bust_ease", 80) / 1000
+    arm_r = mm("upper_arm") / (2 * math.pi)
+    shoulder_w = sw - arm_r * 1.2                       # the body of the top passes inside the arms
+    bust_w = min(bust / (2 * math.pi) * 1.13, sw - arm_r * 1.25)
+    bust_ratio = bust_w / (bust / (2 * math.pi))
+    body_t = tube_cloth(body, "chest", [(sh + 0.01, 2 * math.pi * shoulder_w * 0.75, 1.33),
+                                        (0.0, bust, bust_ratio),
+                                        (body.waist_h - under_h, max(waist, bust * 0.85), 1.13),
+                                        (body.hip_line - under_h, max(hip, bust * 0.9), 1.13)],
+                        gsm, bend, rows, cols, color)
+    if emb:
+        apply_embroidery(body_t, emb, hip, under_h - body.hip_line + sh, hip_row=rows // 3)
+    _add_hem(body_t, hip, weight)
+    parts = [body_t]
+    if o.get("sleeves", True):
+        arm = mm("upper_arm") + o.get("arm_ease", 50) / 1000
+        wrist = mm("wrist") + 0.06
+        L = mm("sleeve_length") * 0.95
+        for side in ("l", "r"):
+            parts.append(tube_cloth(body, side + "_shoulder", [(0.03, arm * 1.1, 1.0), (-L * 0.47, arm, 1.0),
+                                                               (-L, max(wrist, arm * 0.7), 1.0)],
+                                    gsm, bend, max(10, rows * 2 // 3), max(16, cols // 3), color))
+    return merge_cloths(parts, hem_parts=[0])
+
+
+def trouser_cloth(body, m, o, fabric="crepe", gsm=None, weight=None, rows=26, cols=40, emb=None):
+    """Trousers: the seat from the waist to the crotch on the pelvis, and each leg on its hip joint."""
+    label, g, bend, color = FABRICS[fabric]
+    gsm = gsm or g
+    weight = weight or HemWeight()
+    mm = lambda k: m[k] / 1000.0  # noqa: E731
+    pz = body.joints["pelvis"].offset[2]
+    hip = mm("hip") + o.get("hip_ease", 40) / 1000
+    seat = tube_cloth(body, "pelvis", [(body.waist_h - pz + 0.005, mm("waist") + 0.01, 1.13),
+                                       (body.hip_line - pz, hip, 1.13), (body.crotch - pz, hip * 1.02, 1.13),
+                                       (body.crotch - pz - 0.07, hip * 1.0, 1.13)],     # overlaps the legs' tops
+                      gsm, bend, max(9, rows // 3 + 1), cols, color)
+    hem = max(o.get("leg_width", 440) / 1000, mm("knee") * 0.9)
+    thigh = 0.6 * mm("hip") + o.get("hip_ease", 40) / 1000 / 2
+    hz = body.joints["l_hip"].offset[2]
+    top = body.crotch - pz - hz - 0.03                 # just below the seat, clear of the pelvis
+    length = body.crotch - 0.055
+    legs = []
+    for side in ("l", "r"):
+        leg = tube_cloth(body, side + "_hip", [(top, thigh * 1.08, 1.0), (top - length * 0.45, max(thigh * 0.8, hem), 1.0),
+                                               (top - length, hem, 1.0)], gsm, bend, rows, max(16, cols * 2 // 3),
+                         color)
+        _add_hem(leg, hem, weight)
+        legs.append(leg)
+    if emb:
+        apply_embroidery(legs[0], emb, hem, length, hip_row=rows // 2)
+    return merge_cloths([seat] + legs, hem_parts=[1, 2])
+
+
 def drape_cloth(width, drop, fullness, fabric="drapery-velvet", gsm=None, weight=None, rows=30, cols=44,
                 rod_z=None):
     """A drape panel hung from a rod with pleats: `width` is the finished (rod) width."""
@@ -604,8 +727,10 @@ class Simulation:
     """Cloth on a moving body (or a rod), stepped at a fixed rate."""
 
     def __init__(self, cloth, body=None, motion="stand", speed=1.0, fps=30, substeps=6, iterations=6,
-                 wind_scale=1.0):
+                 wind_scale=1.0, engine="numpy"):
         self.c, self.body, self.motion, self.speed = cloth, body, motion, speed
+        self.engine = engine           # "numpy" (processor) or "warp" (graphics card, Studio)
+        self.gpu = None
         self.fps, self.sub, self.iters = fps, substeps, iterations
         self.t = 0.0
         self.wind_scale = wind_scale
@@ -628,6 +753,12 @@ class Simulation:
     def _pin_targets(self):
         if self.body is None:
             return self.c.pin_local
+        if self.c.pin_bone is not None:
+            out = np.empty_like(self.c.pin_local)
+            for bone in set(self.c.pin_bone):
+                k = self.c.pin_bone == bone
+                out[k] = self.body.P[bone] + self.c.pin_local[k] @ self.body.R[bone].T
+            return out
         P, R = self.pin_frame
         return P + self.c.pin_local @ R.T
 
@@ -652,7 +783,26 @@ class Simulation:
         self.t = 0.0
         self.history = []
 
+    def _step_warp(self):
+        from . import gpu_cloth
+        c = self.c
+        if self.gpu is None:
+            self.gpu = gpu_cloth.WarpCloth(c)
+        dt = 1.0 / (self.fps * self.sub)
+        for s in range(self.sub):
+            t = self.t + s * dt
+            self._update_body(t + dt)
+            self.gpu.set_caps(self._near_caps(c.x, pad=0.15))
+            self.gpu.substep(dt, self.wind, self._pin_targets(), self.iters)
+        c.x, c.v = self.gpu.read()
+
     def step(self, record=True):
+        if self.engine == "warp":
+            self._step_warp()
+            self.t += 1.0 / self.fps
+            if record:
+                self._record()
+            return
         c = self.c
         dt = 1.0 / (self.fps * self.sub)
         w = c.inv
@@ -752,11 +902,25 @@ class Setup:
     color: str = ""
 
 
-def simulation_for(pat, setup, quality="normal"):
+QUALITIES = {"draft": (16, 36), "normal": (24, 56), "fine": (32, 80), "studio": (48, 120)}
+
+
+def best_engine():
+    """Warp when the Studio engines have it (on the graphics card if there is one; it is quicker than
+    numpy even on the processor), otherwise numpy."""
+    try:
+        from . import gpu_cloth
+        return "warp" if gpu_cloth.warp() else "numpy"
+    except Exception:  # noqa: BLE001
+        return "numpy"
+
+
+def simulation_for(pat, setup, quality="normal", engine=None):
     """A ready simulation of the pattern's garment, or raises ValueError if it cannot move yet."""
     from . import sewing
     m, _label = sewing.measures_for(pat)
-    rows, cols = {"draft": (16, 36), "normal": (24, 56), "fine": (32, 80)}[quality]
+    engine = engine or best_engine()
+    rows, cols = QUALITIES[quality]
     g = pat["garment"]
     if g == "drapes":
         o = pat["options"]
@@ -767,7 +931,7 @@ def simulation_for(pat, setup, quality="normal"):
         if setup.embroidery:
             apply_embroidery(cloth, setup.embroidery, o.get("finished_width", 1200) / 1000 * o.get("fullness", 2.0),
                              o.get("drop", 2200) / 1000, hip_row=cloth.rows // 2)
-        sim = Simulation(cloth, None, motion, setup.speed)
+        sim = Simulation(cloth, None, motion, setup.speed, engine=engine)
     elif g == "skirt":
         o = pat["options"]
         body = Body(m)
@@ -780,9 +944,18 @@ def simulation_for(pat, setup, quality="normal"):
         if setup.embroidery:
             apply_embroidery(cloth, setup.embroidery, 4 * (hipq + o.get("flare", 0)) / 1000, length,
                              hip_row=int(round(m["waist_to_hip"] / 1000 / (length / (rows - 1)))))
-        sim = Simulation(cloth, body, motion, setup.speed)
+        sim = Simulation(cloth, body, motion, setup.speed, engine=engine)
+    elif g in ("bodice", "trousers"):
+        o = pat["options"]
+        body = Body(m)
+        pose_body(body, "stand", 0.0)          # sleeves and legs are cut around the limbs as they stand
+        make = top_cloth if g == "bodice" else trouser_cloth
+        cloth = make(body, m, o, setup.fabric, setup.gsm or None, setup.weight, rows=rows,
+                     cols=max(32, cols * 4 // 5), emb=setup.embroidery)
+        motion = setup.motion if setup.motion in MOTIONS else "walk"
+        sim = Simulation(cloth, body, motion, setup.speed, engine=engine)
     else:
-        raise ValueError("Skirts and drapes move in this version; tops and trousers come next.")
+        raise ValueError("This garment cannot move yet.")
     if setup.color:
         cloth.color = setup.color
     sim.setup = setup

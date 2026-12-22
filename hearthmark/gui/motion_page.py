@@ -246,6 +246,22 @@ class MotionPage(QWidget):
         self.design.addItem("Choose a design file...", "?")
         self.embroidery = None
         self.emb_note.setText("")
+        chosen = pat.get("motion") or {}           # set by the assistant on the pattern page
+        if chosen.get("fabric") and self.fabric.findData(chosen["fabric"]["key"]) >= 0:
+            self.fabric.setCurrentIndex(self.fabric.findData(chosen["fabric"]["key"]))
+            self._fabric(rebuild=False)
+        h = chosen.get("hem")
+        if h:
+            for w in (self.hem_a.gpm, self.hem_a.each, self.hem_a.spacing):
+                w.blockSignals(True)
+            self.hem_a.set_kind(h["kind"])
+            self.hem_a.gpm.setValue(h["grams_per_m"])
+            self.hem_a.each.setValue(h["grams_each"])
+            self.hem_a.spacing.setValue(h["spacing_cm"])
+            for w in (self.hem_a.gpm, self.hem_a.each, self.hem_a.spacing):
+                w.blockSignals(False)
+        if chosen.get("move") and self.motion.findData(chosen["move"]) >= 0:
+            self.motion.setCurrentIndex(self.motion.findData(chosen["move"]))
         self.rebuild()
 
     def go_back(self):

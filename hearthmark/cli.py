@@ -111,11 +111,35 @@ def cmd_doctor(a):
     for folder in ("~/Hearthmark", "~/Hearthmark/Designs", "~/Hearthmark/Exports"):
         p = os.path.expanduser(folder)
         line(os.path.isdir(p) or not os.path.exists(p), folder, "will be created on first start" if not os.path.exists(p) else "")
-    from . import export
+    from . import export, stack
     usb = export.usb_folders()
     line(True, "USB sticks seen", ", ".join(usb) if usb else "none plugged in")
+    for good, label, detail in stack.doctor_lines():
+        if good and "missing" in detail:
+            print("%-4s %s  (%s)" % ("--", label, detail))     # optional, not chosen
+        else:
+            line(good, label, detail)
     print("All good." if ok else "Some items need fixing (see FIX lines).")
     return 0 if ok else 1
+
+
+def cmd_setup(a):
+    from . import stack
+    ed = a.edition
+    if not ed:
+        sug = stack.suggested_edition()
+        print("This card holds %.0f GB. Which edition?" % stack.card_gb())
+        for i, (k, e) in enumerate(stack.EDITIONS.items(), 1):
+            print("  %d. %s%s" % (i, e["label"], "  (suggested)" if k == sug else ""))
+        pick = input("Type 1 or 2 (Enter = suggested): ").strip()
+        ed = {"1": "light", "2": "full"}.get(pick, sug)
+    return stack.setup(ed, a.yes)
+
+
+def cmd_sizes(a):
+    from . import stack
+    print(stack.compare_text())
+    return 0
 
 
 def _data_dir(name):
@@ -162,6 +186,12 @@ def main(argv=None):
     sm.set_defaults(func=cmd_samples)
     dr = sub.add_parser("doctor", help="Check that Hearthmark is installed correctly")
     dr.set_defaults(func=cmd_doctor)
+    su = sub.add_parser("setup", help="Add the free programs and the local AI model for your edition (asks first)")
+    su.add_argument("--edition", choices=["light", "full"])
+    su.add_argument("--yes", action="store_true", help="don't ask before installing")
+    su.set_defaults(func=cmd_setup)
+    sz = sub.add_parser("sizes", help="Space used by Hearthmark and Tax Suite, alone and together")
+    sz.set_defaults(func=cmd_sizes)
     o = sub.add_parser("open", help="Open the window, optionally with a file")
     o.add_argument("file", nargs="?")
     o.set_defaults(func=None)

@@ -33,15 +33,15 @@ the ZIP from the GitHub page instead and unzip it into your home folder.
 cd ~/hearthmark && ./build.sh
 ```
 
-You should see a line ending in `hearthmark_0.10.0_all.deb`.
+You should see a line ending in `hearthmark_0.11.0_all.deb`.
 
 ## Step 4: Install it
 
 ```
-sudo apt install -y ./dist/hearthmark_0.10.0_all.deb
+sudo apt install -y ./dist/hearthmark_0.11.0_all.deb
 ```
 
-You should see `Setting up hearthmark (0.10.0) ...`.
+You should see `Setting up hearthmark (0.11.0) ...`.
 
 ## Step 5: Check it
 
@@ -51,7 +51,17 @@ hearthmark doctor
 
 Every line should start with `OK`, and the last line should say `All good.`
 
-## Step 6: Open it
+## Step 6 (optional): Add the extras and the AI
+
+```
+hearthmark setup
+```
+
+It suggests Light or Full for your card, lists what it will add with sizes, and asks. Type `yes`
+to go ahead; apt asks for your password. If Tax Suite is on the same Pi, its AI model is reused.
+Lines starting with `--` in `hearthmark doctor` are optional extras that are not installed.
+
+## Step 7: Open it
 
 Open the applications menu and choose **Graphics > Hearthmark**, or type `hearthmark` in the
 Terminal. Your designs are kept in the `Hearthmark` folder in your home folder.

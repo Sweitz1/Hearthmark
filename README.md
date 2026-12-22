@@ -137,6 +137,48 @@ Version 0.1 was the embroidery release:
 - **Never lose work.** Unlimited undo, and every save keeps the previous 20 versions inside the
   `.hmk` file. A `.hmk` file is a plain ZIP of JSON and PNG, readable without Hearthmark.
 
+## Editions, add-ons and the local AI
+
+Hearthmark comes in two editions, picked at `hearthmark setup` (suggested from the size of the
+card). Setup shows every addition and its size, asks, and only then installs.
+
+- **Light** (64 GB card): FFmpeg, printer queues and serial cable support, plus the small AI
+  model `lfm3:1.7b`.
+- **Full** (128 GB card): Light, plus Inkscape, PrusaSlicer, Blender and GIMP for the files
+  Hearthmark makes, 40 offline CC0 materials, and the `qwen3.5:4b` assistant model.
+
+Both models are the ones Tax Suite already uses, so on a Pi that runs both programs the model is
+downloaded once and loaded by one Ollama inside Tax Suite's memory cap.
+
+Space used after setup, about (GB):
+
+| Edition | Tax Suite | Hearthmark apps | Hearthmark with AI | Both on one Pi |
+|---|---|---|---|---|
+| Light | 15.0 | 0.3 | 2.0 | 15.3 |
+| Full | 22.0 | 1.6 | 5.6 | 23.6 |
+
+Hearthmark itself is a 0.24 MB package (1.7 MB installed) and uses about 120 MB of memory.
+Add-on sizes come from Ubuntu 24.04 package data and are estimates. `hearthmark sizes` prints the
+table; `hearthmark doctor` and the **Add-ons and AI** button show what is installed.
+
+### The sewing assistant
+
+On a sewing pattern, **Ask the sewing assistant** answers fitting and fabric questions from 20
+built-in sewing notes (ease, grain, nap, velvet, hem weights, stabilizers, full bust adjustment,
+sway back, toiles and more), and turns requests such as *"A-line, 12 cm flare in chiffon, 15 g/m
+hem chain, show me a twirl"* into a checklist of steps. Nothing changes until you press **Do it**.
+With Ollama running, the local model writes the answer; it can only choose from Hearthmark's own
+list of steps, and every value is checked and limited.
+
+**About fashion-trained AI models.** As of December 2026 the published models trained for sewing
+patterns are research models that need a PC with an NVIDIA graphics card, not a Raspberry Pi:
+[AIpparel](https://huggingface.co/georgeNakayama/AIpparel) (CVPR 2025, MIT license, 7 billion
+parameters, makes and edits sewing patterns from text and pictures) and
+[ChatGarment](https://github.com/biansy000/chatgarment) (CVPR 2025, Apache-2.0 code, weights
+license not stated). Both write [GarmentCode](https://pypi.org/project/pygarment/) patterns (MIT).
+Hearthmark uses a general local model plus its own sewing notes instead. Support for AIpparel on a
+separate PC with a graphics card may come later.
+
 ## Install
 
 See [INSTALL.md](INSTALL.md) for step-by-step instructions for Raspberry Pi OS (64-bit, Debian 13
@@ -149,7 +191,9 @@ hearthmark                         open the window
 hearthmark stitch logo.png --size 80 --fabric velvet -o logo.dst
 hearthmark check design.hmk        list problems
 hearthmark samples                 copy sample designs to ~/Hearthmark/Samples
-hearthmark doctor                  check the installation
+hearthmark doctor                  check the installation, add-ons and AI
+hearthmark setup                   add the free programs and AI for your edition (asks first)
+hearthmark sizes                   space used by Hearthmark and Tax Suite, alone and together
 ```
 
 ## Before you stitch good fabric

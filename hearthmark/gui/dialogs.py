@@ -459,6 +459,16 @@ printer PDF on Letter or A4 pages (print at 100 %, measure the 10 cm and 4 inch 
 together by their letters and numbers), an HP-GL plot file, SVG, DXF for other pattern software and the
 cutting layout. <b>Send to my plotter</b> sends it to a plotter set up in <i>My machines</i>. These are
 basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
+<h3>Ask the sewing assistant</h3>
+<p>On a sewing pattern, type a question (<i>How much ease for velvet?</i>) or a request
+(<i>A-line, 12 cm flare in chiffon, add a 15 g per metre hem chain, show me a twirl</i>). Questions
+are answered from Hearthmark's sewing notes, or by the local AI when it is installed. Requests become
+a list of steps; untick any you don't want and press <b>Do it</b>. Nothing changes before that.</p>
+<h3>Add-ons and AI</h3>
+<p>The <b>Add-ons and AI</b> button shows your edition (Light or Full), what is installed, and the
+space used next to Tax Suite. To add the extras, run <b>hearthmark setup</b> in a terminal: it lists
+everything with sizes and asks first. The AI model is the same one Tax Suite uses, so it is never
+downloaded twice.</p>
 <h3>See it move</h3>
 <p>In a sewing pattern, <b>See it move</b> puts the garment on a body built from the same measurements
 and animates it: stand, walk, turn round, twirl or sway (drapes: still air, breeze, an open window).

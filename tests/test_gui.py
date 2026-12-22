@@ -233,3 +233,39 @@ def test_motion_page(tmp_path, monkeypatch):
     mp.go_back()
     assert w.stack.currentWidget() is pg
     w.close()
+
+
+def test_pattern_assistant_and_addons(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    import time
+    from hearthmark import project, stack
+    from hearthmark.gui.addons_dialog import AddonsDialog
+    from hearthmark.gui.app import MainWindow
+    monkeypatch.setattr(stack, "CONFIG", str(tmp_path / "settings.json"))
+    monkeypatch.setattr(stack, "ollama_models", lambda *a, **k: None)
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    project.create("Evening")
+    w = MainWindow()
+    w.start("projects")
+    w.new_in_project("sew")
+    pg = w.pattern_page
+    pg.garments.buttons()[1].click()                          # skirt
+    pg.use_ai.setChecked(False)
+    pg.ask_box.setText("A-line with 12 cm flare in chiffon, add a 15 g per metre hem chain and show me a twirl")
+    pg.ask()
+    t = time.time()
+    while pg._pending and time.time() - t < 10:
+        app.processEvents()
+        time.sleep(0.05)
+    assert pg.do_btn.isVisible() or len(pg._steps) == 4
+    assert [s.action for _cb, s in pg._steps] == ["option", "fabric", "hem", "move"]
+    pg.do_steps()
+    assert abs(pg.pat["options"]["flare"] - 120) < 0.5
+    mp = w.motion_page
+    assert w.stack.currentWidget() is mp
+    assert mp.fabric.currentData() == "chiffon" and mp.hem_a.weight().kind == "chain"
+    assert mp.hem_a.weight().grams_per_m == 15 and mp.motion.currentData() == "twirl"
+    d = AddonsDialog(w)
+    assert "Both on one Pi" in d.text.toPlainText() and "Edition" in d.text.toPlainText()
+    d.close()
+    w.close()

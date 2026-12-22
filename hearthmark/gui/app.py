@@ -530,6 +530,7 @@ class MainWindow(QMainWindow):
         tb.addAction(r)
         tb.addSeparator()
         act("My machines", self.open_machines)
+        act("Add-ons and AI", self.open_addons)
         act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
         tb.addSeparator()
         from PySide6.QtGui import QActionGroup
@@ -572,6 +573,10 @@ class MainWindow(QMainWindow):
             self.project = project.project_of(path) or self.project
         self.pattern_page.open(path, pat)
         self.stack.setCurrentWidget(self.pattern_page)
+
+    def open_addons(self):
+        from .addons_dialog import AddonsDialog
+        AddonsDialog(self).exec()
 
     def open_motion(self, pat):
         """See the pattern's garment move on an animated body."""

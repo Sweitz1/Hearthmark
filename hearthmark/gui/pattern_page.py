@@ -3,7 +3,7 @@ garment and its options, a true-scale preview, and the files for plotters and ho
 import datetime
 import os
 
-from PySide6.QtCore import QSettings, Qt, QRectF
+from PySide6.QtCore import QSettings, Qt, QRectF, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog,
@@ -387,6 +387,7 @@ class PatternPage(QWidget):
         self.paper.activated.connect(self._changed)
         f.addRow("Home printer paper", self.paper)
         self.left.addWidget(g)
+        self._build_ask()
         self.left.addStretch(1)
         # ---- middle: preview
         mid = QVBoxLayout()
@@ -410,6 +411,105 @@ class PatternPage(QWidget):
         mid.addWidget(self.report)
         body.addLayout(mid, 1)
         self.last_folder = None
+
+    # ---------------------------------------------------------------- the sewing assistant
+    def _build_ask(self):
+        g = QGroupBox("Ask the sewing assistant")
+        lay = QVBoxLayout(g)
+        row = QHBoxLayout()
+        self.ask_box = QLineEdit()
+        self.ask_box.setPlaceholderText("e.g. How much ease for a velvet top?  or  A-line, 10 cm flare, chiffon")
+        self.ask_box.returnPressed.connect(self.ask)
+        row.addWidget(self.ask_box, 1)
+        self.ask_btn = QPushButton("Ask")
+        self.ask_btn.clicked.connect(self.ask)
+        row.addWidget(self.ask_btn)
+        lay.addLayout(row)
+        self.use_ai = QCheckBox("Use the local AI (shared with Tax Suite) when it is installed")
+        self.use_ai.setChecked(QSettings("Hearthmark", "Hearthmark").value("pattern_ai", True, type=bool))
+        self.use_ai.toggled.connect(lambda v: QSettings("Hearthmark", "Hearthmark").setValue("pattern_ai", v))
+        lay.addWidget(self.use_ai)
+        self.answer = QLabel("")
+        self.answer.setWordWrap(True)
+        self.answer.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.answer)
+        self.steps_box = QWidget()
+        self.steps_lay = QVBoxLayout(self.steps_box)
+        self.steps_lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.steps_box)
+        self.do_btn = QPushButton("Do it")
+        self.do_btn.setObjectName("primary")
+        self.do_btn.setVisible(False)
+        self.do_btn.clicked.connect(self.do_steps)
+        lay.addWidget(self.do_btn)
+        self.left.addWidget(g)
+        self._pending = None
+        self._steps = []
+        from concurrent.futures import ThreadPoolExecutor
+        self._pool = ThreadPoolExecutor(max_workers=1)
+        self._poll = QTimer(self)
+        self._poll.timeout.connect(self._check_answer)
+
+    def ask(self):
+        q = self.ask_box.text().strip()
+        if not q or not self.pat or self._pending:
+            return
+        from .. import fashion
+        self._collect()
+        self.answer.setText("Thinking... (the local AI can take a minute on a Pi)" if self.use_ai.isChecked() else "")
+        self.ask_btn.setEnabled(False)
+        self._pending = self._pool.submit(fashion.ask, q, dict(self.pat, options=dict(self.pat["options"])),
+                                          self.use_ai.isChecked())
+        self._poll.start(150)
+
+    def _check_answer(self):
+        if not self._pending or not self._pending.done():
+            return
+        self._poll.stop()
+        fut, self._pending = self._pending, None
+        self.ask_btn.setEnabled(True)
+        try:
+            text, steps, source = fut.result()
+        except Exception as e:  # noqa: BLE001
+            self.answer.setText("Something went wrong: %s" % e)
+            return
+        self.show_answer(text, steps, source)
+
+    def show_answer(self, text, steps, source):
+        self.answer.setText("%s\n\n(from %s)" % (text, source))
+        while self.steps_lay.count():
+            w = self.steps_lay.takeAt(0).widget()
+            w.setParent(None)
+        self._steps = []
+        for s in steps:
+            cb = QCheckBox(s.label)
+            cb.setChecked(not s.done)
+            cb.setEnabled(not s.done)
+            self.steps_lay.addWidget(cb)
+            self._steps.append((cb, s))
+        self.do_btn.setVisible(any(not s.done for s in steps))
+
+    def do_steps(self):
+        from .. import fashion
+        self._collect()
+        move = files = False
+        for cb, s in self._steps:
+            if not cb.isChecked() or s.done:
+                continue
+            if s.action == "move":
+                self.pat.setdefault("motion", {})["move"] = s.args["motion"]
+                move = True
+            elif s.action == "files":
+                files = True
+            fashion.apply(self.pat, s)
+            cb.setEnabled(False)
+        self._load_widgets()
+        self.refresh()
+        self.do_btn.setVisible(False)
+        if files:
+            self.make_files()
+        if move:
+            self.see_it_move()
 
     # ---------------------------------------------------------------- open and save
     def open(self, path=None, pat=None, back_to=None):

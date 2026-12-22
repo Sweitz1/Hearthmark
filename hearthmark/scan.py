@@ -150,7 +150,36 @@ def load_mesh(path):
         return _ply(path)
     if low.endswith(".stl"):
         return _stl(path)
-    raise ValueError("Body scans are read from OBJ, PLY or STL files.")
+    if low.endswith(ENGINE_FORMATS):
+        return _with_trimesh(path)
+    raise ValueError("Body scans are read from OBJ, PLY or STL files%s." % (
+        "" if not engine_formats() else ", or " + ", ".join(e.upper().lstrip(".") for e in ENGINE_FORMATS)))
+
+
+ENGINE_FORMATS = (".glb", ".gltf", ".3mf", ".off", ".dae")
+
+
+def engine_formats():
+    """True when the Studio engines (trimesh) can open more scan formats."""
+    from . import stack
+    return stack.engine_ok("trimesh")
+
+
+def _with_trimesh(path):
+    from . import stack
+    stack.enable_engines()
+    try:
+        import trimesh
+    except ImportError:
+        raise ValueError("GLB, glTF, 3MF, OFF and DAE scans open with the Studio engines: run hearthmark setup "
+                         "--edition studio, or export the scan as OBJ, PLY or STL.") from None
+    m = trimesh.load(path, force="mesh", process=True)
+    try:                                   # one closed body measures best; manifold3d fixes small holes
+        if not m.is_watertight:
+            m.fill_holes()
+    except Exception:  # noqa: BLE001
+        pass
+    return np.asarray(m.vertices, float), np.asarray(m.faces, int)
 
 
 def _obj(path):
@@ -408,7 +437,7 @@ def measure_file(path, chart=None):
     """Auto-measure from a scan file or a scanner's measurement export.
     Returns (measures in mm, measured keys, estimated keys, notes)."""
     low = path.lower()
-    if low.endswith((".obj", ".ply", ".stl")):
+    if low.endswith((".obj", ".ply", ".stl") + ENGINE_FORMATS):
         v, f = load_mesh(path)
         if len(f) < 100:
             raise ValueError("This 3D file has too few faces to be a body scan.")

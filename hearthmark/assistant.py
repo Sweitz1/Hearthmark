@@ -222,7 +222,7 @@ def _contrast(design):
 # ------------------------------------------------------------------ local AI (Ollama), when installed
 
 OLLAMA = "http://127.0.0.1:11434"
-PREFERRED_MODELS = ["qwen3.5:4b", "qwen3:4b", "llama3.2:3b", "qwen2.5:3b", "gemma3:4b", "llama3.2:1b"]
+PREFERRED_MODELS = ["qwen3.5:9b", "qwen3.5:4b", "qwen3:4b", "llama3.2:3b", "qwen2.5:3b", "gemma3:4b", "llama3.2:1b"]
 
 ACTIONS = {
     "part": ("add a ready-made shape in the middle", {"key": "one of: " + ", ".join(
@@ -245,7 +245,21 @@ ACTIONS = {
 }
 
 
-def ollama_models(url=OLLAMA, timeout=2):
+def ai_url():
+    """Where the local AI is: this computer, or the PC chosen with `hearthmark use-ai`."""
+    from . import stack
+    return stack.ai_url()
+
+
+def where(url):
+    """'on this computer' or 'on <host>' for the answer's source line."""
+    from urllib.parse import urlparse
+    host = urlparse(url).hostname or ""
+    return "on this computer" if host in ("127.0.0.1", "localhost", "::1", "") else "on %s" % host
+
+
+def ollama_models(url=None, timeout=2):
+    url = url or ai_url()
     import json as _json
     import urllib.request
     with urllib.request.urlopen(url + "/api/tags", timeout=timeout) as r:
@@ -357,8 +371,9 @@ def _clean(raw, mode):
     return steps
 
 
-def ai_plan(text, mode="embroider", model=None, url=OLLAMA, timeout=180):
+def ai_plan(text, mode="embroider", model=None, url=None, timeout=180):
     """Ask the local Ollama model for steps. Raises if Ollama or a model is not there."""
+    url = url or ai_url()
     import json as _json
     import urllib.request
     model = pick_model(ollama_models(url), model)
@@ -380,13 +395,14 @@ def ai_plan(text, mode="embroider", model=None, url=OLLAMA, timeout=180):
     return _clean(raw, mode), model
 
 
-def smart_plan(text, mode="embroider", model=None, url=OLLAMA):
+def smart_plan(text, mode="embroider", model=None, url=None):
     """Local AI first when it is installed; the built-in rules otherwise or if the AI fails.
     Returns (steps, where the plan came from)."""
+    url = url or ai_url()
     try:
         steps, used = ai_plan(text, mode, model, url)
         if steps:
-            return steps, "%s on this computer" % used
+            return steps, "%s %s" % (used, where(url))
     except Exception:  # noqa: BLE001
         pass
     return plan(text, mode), "built-in rules"

@@ -469,6 +469,10 @@ a list of steps; untick any you don't want and press <b>Do it</b>. Nothing chang
 space used next to Tax Suite. To add the extras, run <b>hearthmark setup</b> in a terminal: it lists
 everything with sizes and asks first. The AI model is the same one Tax Suite uses, so it is never
 downloaded twice.</p>
+<p><b>Studio</b> is the edition for a PC with an NVIDIA graphics card: a bigger AI, 250 materials at 4K
+and 2K, Krita, MeshLab and OpenSCAD, and more body-scan formats (GLB, glTF, 3MF). The PC can lend its AI
+to the Pi: run <b>hearthmark share-ai</b> on the PC, then type the PC's address under
+<b>AI on another computer</b> on the Pi and press <b>Test and use</b>.</p>
 <h3>See it move</h3>
 <p>In a sewing pattern, <b>See it move</b> puts the garment on a body built from the same measurements
 and animates it: stand, walk, turn round, twirl or sway (drapes: still air, breeze, an open window).

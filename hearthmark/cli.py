@@ -128,12 +128,24 @@ def cmd_setup(a):
     ed = a.edition
     if not ed:
         sug = stack.suggested_edition()
-        print("This card holds %.0f GB. Which edition?" % stack.card_gb())
+        g = stack.gpu_info()
+        print("This computer has %.0f GB of storage%s. Which edition?" % (
+            stack.card_gb(), (" and a %s (%.1f GB)" % (g[0], g[1] / 1024)) if g else ""))
         for i, (k, e) in enumerate(stack.EDITIONS.items(), 1):
             print("  %d. %s%s" % (i, e["label"], "  (suggested)" if k == sug else ""))
-        pick = input("Type 1 or 2 (Enter = suggested): ").strip()
-        ed = {"1": "light", "2": "full"}.get(pick, sug)
-    return stack.setup(ed, a.yes)
+        pick = input("Type 1, 2 or 3 (Enter = suggested): ").strip()
+        ed = {"1": "light", "2": "full", "3": "studio"}.get(pick, sug)
+    return stack.setup(ed, a.yes, extras=tuple(a.with_ or ()))
+
+
+def cmd_use_ai(a):
+    from . import stack
+    return stack.use_ai(a.address)
+
+
+def cmd_share_ai(a):
+    from . import stack
+    return stack.share_ai(stop=a.stop, yes=a.yes)
 
 
 def cmd_sizes(a):
@@ -187,9 +199,18 @@ def main(argv=None):
     dr = sub.add_parser("doctor", help="Check that Hearthmark is installed correctly")
     dr.set_defaults(func=cmd_doctor)
     su = sub.add_parser("setup", help="Add the free programs and the local AI model for your edition (asks first)")
-    su.add_argument("--edition", choices=["light", "full"])
+    su.add_argument("--edition", choices=["light", "full", "studio"])
     su.add_argument("--yes", action="store_true", help="don't ask before installing")
+    su.add_argument("--with", dest="with_", action="append", choices=[p["key"] for p in __import__(
+        "hearthmark.stack", fromlist=["x"]).PACKS if p["optional"]], help="add an optional pack, such as fabrics-8k")
     su.set_defaults(func=cmd_setup)
+    ua = sub.add_parser("use-ai", help="Use the AI on another computer (your PC), or 'local' for this one")
+    ua.add_argument("address", help="the PC's address, such as 192.168.1.20, or local")
+    ua.set_defaults(func=cmd_use_ai)
+    sh = sub.add_parser("share-ai", help="On the PC: let the Pi use this PC's AI over the home network (asks first)")
+    sh.add_argument("--stop", action="store_true", help="make it private again")
+    sh.add_argument("--yes", action="store_true")
+    sh.set_defaults(func=cmd_share_ai)
     sz = sub.add_parser("sizes", help="Space used by Hearthmark and Tax Suite, alone and together")
     sz.set_defaults(func=cmd_sizes)
     o = sub.add_parser("open", help="Open the window, optionally with a file")

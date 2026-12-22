@@ -1,7 +1,7 @@
 """Add-ons and AI: the edition, what is installed, the local AI shared with Tax Suite, and the
 space used next to Tax Suite. Installing happens in a terminal (apt asks for the password)."""
 from PySide6.QtGui import QFont, QGuiApplication
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout
 
 from .. import stack
 
@@ -41,6 +41,18 @@ class AddonsDialog(QDialog):
                      "Tax Suite, never downloaded twice.")
         how.setWordWrap(True)
         lay.addWidget(how)
+        pc = QHBoxLayout()
+        pc.addWidget(QLabel("AI on another computer:"))
+        self.addr = QLineEdit(stack.load_settings().get("ai_url", ""))
+        self.addr.setPlaceholderText("your PC's address, such as 192.168.1.20 (empty = this computer)")
+        pc.addWidget(self.addr, 1)
+        use = QPushButton("Test and use")
+        use.clicked.connect(self.use_pc)
+        pc.addWidget(use)
+        lay.addLayout(pc)
+        self.pc_note = QLabel("On the PC, run hearthmark share-ai first.")
+        self.pc_note.setWordWrap(True)
+        lay.addWidget(self.pc_note)
         row = QHBoxLayout()
         row.addStretch(1)
         cp = QPushButton("Copy the setup command")
@@ -52,3 +64,8 @@ class AddonsDialog(QDialog):
         row.addWidget(ok)
         lay.addLayout(row)
         self.text = box
+
+    def use_pc(self):
+        said = []
+        stack.use_ai(self.addr.text() or "local", out=said.append)
+        self.pc_note.setText(" ".join(said))

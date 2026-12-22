@@ -139,13 +139,25 @@ Version 0.1 was the embroidery release:
 
 ## Editions, add-ons and the local AI
 
-Hearthmark comes in two editions, picked at `hearthmark setup` (suggested from the size of the
-card). Setup shows every addition and its size, asks, and only then installs.
+Hearthmark comes in three editions, picked at `hearthmark setup` (suggested from the size of the
+card, and Studio when an NVIDIA graphics card with 8 GB or more is found). Setup shows every addition and its size, asks, and only then installs.
 
 - **Light** (64 GB card): FFmpeg, printer queues and serial cable support, plus the small AI
   model `lfm3:1.7b`.
 - **Full** (128 GB card): Light, plus Inkscape, PrusaSlicer, Blender and GIMP for the files
   Hearthmark makes, 40 offline CC0 materials, and the `qwen3.5:4b` assistant model.
+- **Studio** (a PC with Ubuntu 25.04 or newer and an NVIDIA card, 8 GB or more): the power-user
+  atelier, about 29 GB. Everything in Full, plus the `qwen3.5:9b` assistant (Apache-2.0) on the
+  graphics card, 100 fabrics and 50 leathers at 4K and 100 metals and woods at 2K (CC0 from
+  ambientCG, each keeps its license in `info.json`), Krita (GPL-3.0), MeshLab (GPL-3.0),
+  OpenSCAD (GPL-2.0), and engines from existing libraries: trimesh (MIT) and manifold3d
+  (Apache-2.0), which open GLB, glTF, 3MF, OFF and DAE body scans. `--with fabrics-8k` adds the
+  40 most-used fabrics at 8K, about 44 GB in all. Setup checks free space first, and a download
+  that stops can be started again.
+
+The PC can lend its AI to the Pi: run `hearthmark share-ai` on the PC (it asks first, and
+`--stop` undoes it), then `hearthmark use-ai <PC address>` on the Pi, or type the address under
+**Add-ons and AI**. Ollama has no password, so only share it on your own home network.
 
 Both models are the ones Tax Suite already uses, so on a Pi that runs both programs the model is
 downloaded once and loaded by one Ollama inside Tax Suite's memory cap.
@@ -155,7 +167,7 @@ Space used after setup, about (GB):
 | Edition | Tax Suite | Hearthmark apps | Hearthmark with AI | Both on one Pi |
 |---|---|---|---|---|
 | Light | 15.0 | 0.3 | 2.0 | 15.3 |
-| Full | 22.0 | 1.6 | 5.6 | 23.6 |
+| Full | 22.0 | 1.8 | 5.8 | 23.8 |
 
 Hearthmark itself is a 0.24 MB package (1.7 MB installed) and uses about 120 MB of memory.
 Add-on sizes come from Ubuntu 24.04 package data and are estimates. `hearthmark sizes` prints the
@@ -176,8 +188,9 @@ patterns are research models that need a PC with an NVIDIA graphics card, not a 
 parameters, makes and edits sewing patterns from text and pictures) and
 [ChatGarment](https://github.com/biansy000/chatgarment) (CVPR 2025, Apache-2.0 code, weights
 license not stated). Both write [GarmentCode](https://pypi.org/project/pygarment/) patterns (MIT).
-Hearthmark uses a general local model plus its own sewing notes instead. Support for AIpparel on a
-separate PC with a graphics card may come later.
+Hearthmark uses a general local model plus its own sewing notes instead. AIpparel is about 14 GB at
+full precision, more than an 8 GB card holds, so it would need compressing; it is planned as an
+optional, experimental Studio add-on (about 20 GB more) once it has been tried on a real PC.
 
 ## Install
 
@@ -194,6 +207,9 @@ hearthmark samples                 copy sample designs to ~/Hearthmark/Samples
 hearthmark doctor                  check the installation, add-ons and AI
 hearthmark setup                   add the free programs and AI for your edition (asks first)
 hearthmark sizes                   space used by Hearthmark and Tax Suite, alone and together
+hearthmark setup --edition studio  the PC atelier (add --with fabrics-8k for 8K fabrics)
+hearthmark share-ai                on the PC: let the Pi use its AI (asks first; --stop undoes)
+hearthmark use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this computer again)
 ```
 
 ## Before you stitch good fabric

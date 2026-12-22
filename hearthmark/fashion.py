@@ -248,7 +248,7 @@ def ask_ai(question, pat, model=None, url=None, timeout=240):
     """Ask the local model. Returns (answer, steps, model). Raises if Ollama is not there."""
     import urllib.request
     from . import assistant, stack
-    url = url or assistant.OLLAMA
+    url = url or assistant.ai_url()
     models = assistant.ollama_models(url)
     model = assistant.pick_model(models, model or stack.assistant_model())
     if not model:
@@ -351,10 +351,12 @@ def answer_without_ai(question, pat):
 def ask(question, pat, use_ai=True, model=None, url=None):
     """(answer, steps, where it came from)."""
     if use_ai:
+        from . import assistant
+        url = url or assistant.ai_url()
         try:
             a, s, used = ask_ai(question, pat, model, url)
             if a or s:
-                return a or "Here are the steps.", s, "%s on this computer" % used
+                return a or "Here are the steps.", s, "%s %s" % (used, assistant.where(url))
         except Exception:  # noqa: BLE001
             pass
     a, s = answer_without_ai(question, pat)

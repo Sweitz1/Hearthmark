@@ -8,7 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSpinBox,
-                               QTextEdit, QVBoxLayout, QWidget)
+                               QTextEdit, QVBoxLayout, QWidget, QApplication)
 
 from .. import project, scan, sewing
 
@@ -282,7 +282,7 @@ class PatternPage(QWidget):
         move.clicked.connect(self.see_it_move)
         top.addWidget(move)
         for label, fn in (("Save", self.save), ("Make the files", self.make_files),
-                          ("Send to my plotter...", self.send_plotter)):
+                          ("Tech pack PDF", self.make_techpack), ("Send to my plotter...", self.send_plotter)):
             b = QPushButton(label)
             if label == "Make the files":
                 b.setObjectName("primary")
@@ -391,6 +391,7 @@ class PatternPage(QWidget):
         self.paper.activated.connect(self._changed)
         f.addRow("Home printer paper", self.paper)
         self.left.addWidget(g)
+        self._build_colorways()
         self._build_ask()
         self.left.addStretch(1)
         # ---- middle: preview
@@ -415,6 +416,113 @@ class PatternPage(QWidget):
         mid.addWidget(self.report)
         body.addLayout(mid, 1)
         self.last_folder = None
+
+    # ---------------------------------------------------------------- colorways and tech pack
+    def _build_colorways(self):
+        from .. import techpack
+        g = QGroupBox("Colorways")
+        lay = QVBoxLayout(g)
+        row = QHBoxLayout()
+        self.cw_combo = QComboBox()
+        self.cw_combo.setEditable(True)
+        self.cw_combo.activated.connect(self._cw_pick)
+        self.cw_combo.lineEdit().editingFinished.connect(self._cw_rename)
+        row.addWidget(self.cw_combo, 1)
+        add = QPushButton("Add")
+        add.clicked.connect(self._cw_add)
+        rem = QPushButton("Remove")
+        rem.clicked.connect(self._cw_remove)
+        row.addWidget(add)
+        row.addWidget(rem)
+        lay.addLayout(row)
+        grid = QGridLayout()
+        self.cw_btns = {}
+        for i, (k, label) in enumerate(techpack.ROLES):
+            b = QPushButton(label)
+            b.setMinimumHeight(30)
+            b.clicked.connect(lambda _c=False, key=k: self._cw_color(key))
+            grid.addWidget(b, i // 2, i % 2)
+            self.cw_btns[k] = b
+        lay.addLayout(grid)
+        note = QLabel("The colorway shown is used by See it move and the tech pack.")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        self.left.addWidget(g)
+
+    def _cw_fill(self):
+        from .. import techpack
+        if not self.pat:
+            return
+        cw = techpack.colorways(self.pat)
+        self.cw_combo.blockSignals(True)
+        self.cw_combo.clear()
+        for c in cw:
+            self.cw_combo.addItem(c["name"])
+        self.cw_combo.setCurrentIndex(self.pat.get("colorway", 0))
+        self.cw_combo.blockSignals(False)
+        act = techpack.active(self.pat)
+        for k, b in self.cw_btns.items():
+            col = QColor(act.get(k, "#ffffff"))
+            fg = "white" if col.lightnessF() < 0.5 else "black"
+            b.setStyleSheet("background:%s; color:%s;" % (col.name(), fg))
+
+    def _cw_pick(self, i):
+        self.pat["colorway"] = i
+        self._cw_fill()
+        self._changed()
+
+    def _cw_rename(self):
+        from .. import techpack
+        t = self.cw_combo.currentText().strip()
+        if self.pat and t:
+            techpack.active(self.pat)["name"] = t
+            self._cw_fill()
+            self._changed()
+
+    def _cw_add(self):
+        from .. import techpack
+        techpack.add_colorway(self.pat)
+        self._cw_fill()
+        self._changed()
+
+    def _cw_remove(self):
+        from .. import techpack
+        techpack.remove_colorway(self.pat, self.pat.get("colorway", 0))
+        self._cw_fill()
+        self._changed()
+
+    def _cw_color(self, key):
+        from PySide6.QtWidgets import QColorDialog
+        from .. import techpack
+        act = techpack.active(self.pat)
+        c = QColorDialog.getColor(QColor(act.get(key, "#ffffff")), self, dict(techpack.ROLES)[key])
+        if c.isValid():
+            self.set_colorway_color(key, c.name())
+
+    def set_colorway_color(self, key, color):
+        from .. import techpack
+        techpack.active(self.pat)[key] = color
+        self._cw_fill()
+        self._changed()
+
+    def make_techpack(self, quiet=False):
+        from .. import techpack
+        self._collect()
+        folder = self.output_folder()
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, sewing._safe(self.pat["name"]) + " - tech pack.pdf")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            n = techpack.make_pdf(self.pat, path, "in" if units() == "in" else "cm")
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Tech pack", str(e))
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not quiet:
+            QMessageBox.information(self, "Tech pack made", "Saved %s (%d pages): cover with colorways, spec sheet, "
+                                    "bill of materials, cut list and construction notes." % (path, n))
+        return path
 
     # ---------------------------------------------------------------- the sewing assistant
     def _build_ask(self):
@@ -555,6 +663,7 @@ class PatternPage(QWidget):
         for b in self.garments.buttons():
             b.setChecked(b.property("key") == p["garment"])
         self.imported_rb.setVisible(p["garment"] == "imported")
+        self._cw_fill()
         self.chart.setCurrentIndex(max(0, self.chart.findData(p.get("chart", "women"))))
         self._fill_sizes()
         self._fill_people()

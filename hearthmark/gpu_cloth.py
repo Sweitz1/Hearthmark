@@ -17,10 +17,13 @@ def warp():
     if _wp is None:
         from . import stack
         stack.enable_engines()
+        import contextlib
+        import io as _io
         try:
-            import warp as wp
-            wp.config.quiet = True
-            wp.init()
+            with contextlib.redirect_stdout(_io.StringIO()), contextlib.redirect_stderr(_io.StringIO()):
+                import warp as wp
+                wp.config.quiet = True
+                wp.init()
             _wp = wp
         except Exception:  # noqa: BLE001
             _wp = False

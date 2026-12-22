@@ -269,3 +269,25 @@ def test_pattern_assistant_and_addons(tmp_path, monkeypatch):
     assert "Both on one Pi" in d.text.toPlainText() and "Edition" in d.text.toPlainText()
     d.close()
     w.close()
+
+
+def test_colorways_tech_pack_and_motion_colour(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from hearthmark import project
+    from hearthmark.gui.app import MainWindow
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    project.create("Evening")
+    w = MainWindow()
+    w.start("projects")
+    w.new_in_project("sew")
+    pg = w.pattern_page
+    pg.garments.buttons()[1].click()                          # skirt
+    pg._cw_add()
+    pg.set_colorway_color("main", "#1d2440")
+    assert pg.cw_combo.count() == 2 and "#1d2440" in pg.cw_btns["main"].styleSheet()
+    path = pg.make_techpack(quiet=True)
+    assert path and os.path.getsize(path) > 5000
+    pg.see_it_move()
+    w.motion_page.timer.stop()
+    assert w.motion_page.color == "#1d2440"
+    w.close()

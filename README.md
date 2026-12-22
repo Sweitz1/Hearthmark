@@ -9,6 +9,13 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.15 adds **colorways and tech packs**. Give a pattern several colorways (main fabric,
+lining, contrast, thread); the one shown colours See it move. **Tech pack PDF** makes the document a
+sewist or small workroom needs: a cover with the cut pieces in the colorway, a still of the garment
+on the body and every colorway's swatches; a spec sheet of finished measurements for every size with
+tolerances; a bill of materials (fabric per size with its weight, lining, thread, hem chain, zip,
+interfacing); and the cut list with construction notes.
+
 Version 0.14 adds **GarmentCode patterns** in and out. Open a GarmentCode `*_specification.json`
 (the MIT-licensed format used by GarmentCodeData, AIpparel and ChatGarment) and its panels become a
 pattern that prints full size, tiles, plots and lays out like any other, with notches where seams

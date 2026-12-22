@@ -274,6 +274,9 @@ class MotionPage(QWidget):
                 w.blockSignals(False)
         if chosen.get("move") and self.motion.findData(chosen["move"]) >= 0:
             self.motion.setCurrentIndex(self.motion.findData(chosen["move"]))
+        if pat.get("colorways"):                   # the colorway shown on the pattern page
+            from .. import techpack
+            self.color = techpack.active(pat)["main"]
         self.rebuild()
 
     def go_back(self):

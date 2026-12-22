@@ -459,6 +459,11 @@ printer PDF on Letter or A4 pages (print at 100 %, measure the 10 cm and 4 inch 
 together by their letters and numbers), an HP-GL plot file, SVG, DXF for other pattern software and the
 cutting layout. <b>Send to my plotter</b> sends it to a plotter set up in <i>My machines</i>. These are
 basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
+<h3>Colorways and tech packs</h3>
+<p>Under <b>Colorways</b> on a sewing pattern, add colorways and click a colour to change the main fabric,
+lining, contrast or thread. The colorway shown is used by See it move. <b>Tech pack PDF</b> saves a
+four-page tech pack: cover and colorways, spec sheet for every size, bill of materials, and cut list with
+construction notes.</p>
 <h3>Ask the sewing assistant</h3>
 <p>On a sewing pattern, type a question (<i>How much ease for velvet?</i>) or a request
 (<i>A-line, 12 cm flare in chiffon, add a 15 g per metre hem chain, show me a twirl</i>). Questions

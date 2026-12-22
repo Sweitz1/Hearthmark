@@ -277,6 +277,10 @@ class PatternPage(QWidget):
             self.unit_btns.addButton(rb)
             top.addWidget(rb)
         self.unit_btns.buttonClicked.connect(self._set_units)
+        move = QPushButton("See it move...")
+        move.setToolTip("The garment on an animated body, with fabric weight, hem weights and embroidery.")
+        move.clicked.connect(self.see_it_move)
+        top.addWidget(move)
         for label, fn in (("Save", self.save), ("Make the files", self.make_files),
                           ("Send to my plotter...", self.send_plotter)):
             b = QPushButton(label)
@@ -689,6 +693,12 @@ class PatternPage(QWidget):
                 lines.append("Choose a person, or press New person.")
         lines.append("A basic block: sew a test garment in cheap fabric before cutting good fabric.")
         self.report.setText("\n".join(lines))
+
+    def see_it_move(self):
+        if not self.pat:
+            return
+        self._collect()
+        self.win.open_motion(self.pat)
 
     def output_folder(self):
         if self.win.project:

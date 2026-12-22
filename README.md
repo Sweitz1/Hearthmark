@@ -4,7 +4,24 @@
 embroidery machine. Later versions add leather stamps and emboss plates, 3D-printed tools and
 prototypes, and sand-casting patterns (design only).
 
-Version 0.9 goes **from measurements to the pattern on the plotter**. *Sew clothing or drapes* drafts
+Version 0.10 adds **See it move**: the drafted garment on an animated body (a mannequin with a
+skeleton, sized from the person's measurements or a standard size) that stands, walks, turns,
+twirls or sways; drapes hang from a rod in still air, a breeze or a gust from an open window.
+
+* **Fabric weight**: presets from silk chiffon (30 g/m²) to drapery velvet (450 g/m²), or type your own.
+* **Hem weights**: a hem chain in grams per metre, or small weights in grams each at a chosen spacing,
+  much lighter than drapery weights if you like, to compare the effect of every gram.
+* **Embroidery on the fabric**: pick a design from the project; Hearthmark works out its stitches,
+  thread weight and the stabilizer left in, then makes that area heavier, stiffer and slightly drawn in.
+* **Side by side**: two versions at once with the garment's weight, hem flare and flutter.
+* **Save** a video (MP4 with ffmpeg, else GIF) or the moment as an OBJ 3D model for Blender.
+
+The cloth is a position-based mass-spring simulation in numpy (no graphics card needed), with air
+drag across the fabric's surface. It shows tendencies (a heavier hem flares later and swings with
+more momentum, light fabric flutters), not laboratory-exact drape. Skirts and drapes move in this
+version; tops and trousers come next.
+
+Version 0.9 went **from measurements to the pattern on the plotter**. *Sew clothing or drapes* drafts
 pattern pieces (fitted top with sleeves, skirt, trousers, drapes with lining and tie-backs) with seam
 allowance, grain lines, notches, darts and cutting instructions.
 

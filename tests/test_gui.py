@@ -202,3 +202,34 @@ def test_pattern_page(tmp_path, monkeypatch):
     run, items = project.build(p)
     assert [i.kind for i in items] == ["sew"] and items[0].files
     w.close()
+
+
+def test_motion_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from hearthmark import project
+    from hearthmark.gui.app import MainWindow
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    project.create("Evening")
+    w = MainWindow()
+    w.start("projects")
+    w.new_in_project("sew")
+    pg = w.pattern_page
+    pg.garments.buttons()[1].click()                          # skirt
+    pg.see_it_move()
+    mp = w.motion_page
+    assert w.stack.currentWidget() is mp and len(mp.sims) == 1
+    mp.timer.stop()
+    mp.compare.setChecked(True)                               # rebuilds with two versions
+    mp.timer.stop()
+    assert len(mp.sims) == 2
+    for _ in range(10):
+        mp.tick()
+    mp.show_numbers()
+    assert "A: no hem weight" in mp.numbers.text() and "B: hem chain" in mp.numbers.text()
+    pg.garments.buttons()[2].click()                          # trousers do not move yet: body only
+    pg.see_it_move()
+    mp.timer.stop()
+    assert not mp.sims and "come next" in mp.numbers.text()
+    mp.go_back()
+    assert w.stack.currentWidget() is pg
+    w.close()

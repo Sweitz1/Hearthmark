@@ -19,6 +19,7 @@ from .patterns_dialog import PatternDialog
 from .project_page import ProjectPage
 from .moodboard_page import MoodBoardPage
 from .pattern_page import PatternPage
+from .motion_page import MotionPage
 from .style import STYLE
 
 CARDS = [
@@ -486,6 +487,8 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.moodboard_page)
         self.pattern_page = PatternPage(self)
         self.stack.addWidget(self.pattern_page)
+        self.motion_page = MotionPage(self)
+        self.stack.addWidget(self.motion_page)
         self.setCentralWidget(self.stack)
         from .studio import Studio
         self.studio = Studio(self)
@@ -569,6 +572,11 @@ class MainWindow(QMainWindow):
             self.project = project.project_of(path) or self.project
         self.pattern_page.open(path, pat)
         self.stack.setCurrentWidget(self.pattern_page)
+
+    def open_motion(self, pat):
+        """See the pattern's garment move on an animated body."""
+        self.stack.setCurrentWidget(self.motion_page)
+        self.motion_page.open(pat)
 
     def open_moodboard(self, project_path=None):
         """Show the mood board of a project (the current one if none is given)."""

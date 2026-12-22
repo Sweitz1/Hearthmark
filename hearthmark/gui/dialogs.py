@@ -459,6 +459,17 @@ printer PDF on Letter or A4 pages (print at 100 %, measure the 10 cm and 4 inch 
 together by their letters and numbers), an HP-GL plot file, SVG, DXF for other pattern software and the
 cutting layout. <b>Send to my plotter</b> sends it to a plotter set up in <i>My machines</i>. These are
 basic blocks: sew a test garment in cheap fabric before cutting good fabric.</p>
+<h3>See it move</h3>
+<p>In a sewing pattern, <b>See it move</b> puts the garment on a body built from the same measurements
+and animates it: stand, walk, turn round, twirl or sway (drapes: still air, breeze, an open window).
+Drag the picture to walk round it. Choose the <b>fabric</b> and its weight in g/m² (ounces per square
+yard are shown too), a <b>hem weight</b> (a hem chain in grams per metre, or small weights in grams each
+at a spacing), and <b>embroidery</b> from the project: Hearthmark counts its stitches and thread, adds
+the thread and the stabilizer that stays in, makes the embroidered area stiffer and draws it in a
+little, as real stitching does. Tick <b>Compare side by side</b> to see a second hem weight (or no
+embroidery) next to it, with the garment's weight, how far the hem flares and how much it flutters.
+Save a video (MP4 with ffmpeg, otherwise an animated GIF) or the moment as a 3D model for Blender.
+Skirts and drapes move in this version; tops and trousers come next.</p>
 <h3>Mood board</h3>
 <p>Each project has a <b>Mood board</b> for the collection: pin pictures (or drag them in from
 the file manager), color swatches, material swatches, notes and the project's own designs.

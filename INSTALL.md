@@ -37,15 +37,15 @@ the ZIP from the GitHub page instead and unzip it into your home folder.
 cd ~/hearthmark && ./build.sh
 ```
 
-You should see a line ending in `fdesigner-studio_0.16.0_all.deb`.
+You should see a line ending in `fdesigner-studio_0.17.0_all.deb`.
 
 ## Step 4: Install it
 
 ```
-sudo apt install -y ./dist/fdesigner-studio_0.16.0_all.deb
+sudo apt install -y ./dist/fdesigner-studio_0.17.0_all.deb
 ```
 
-You should see `Setting up fdesigner-studio (0.16.0) ...`. If you had Hearthmark, apt first says
+You should see `Setting up fdesigner-studio (0.17.0) ...`. If you had Hearthmark, apt first says
 `The following packages will be REMOVED: hearthmark`. That is expected: only the old program goes,
 your files stay.
 

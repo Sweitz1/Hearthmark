@@ -167,6 +167,29 @@ def cmd_threads(a):
     return 0
 
 
+def cmd_backup(a):
+    from . import backup
+    if a.on:
+        ok = backup.install_timer(a.to) == 0
+        print("Nightly backups are on (02:30), into %s." % (a.to or backup.default_target()) if ok else
+              "Could not turn the timer on; run fdesigner backup by hand instead.")
+        return 0 if ok else 1
+    if a.off:
+        backup.remove_timer()
+        print("Nightly backups are off. Existing backups are kept.")
+        return 0
+    if a.list:
+        for f in backup.list_backups(a.to):
+            print("%s  (%.1f MB)" % (f, os.path.getsize(f) / 1e6))
+        return 0
+    if a.restore:
+        print("Unpacked into %s. Your current work was not touched." % backup.restore(a.restore))
+        return 0
+    path = backup.run(a.to)
+    print("Backed up to %s (%.1f MB)." % (path, os.path.getsize(path) / 1e6))
+    return 0
+
+
 def cmd_use_ai(a):
     from . import stack
     return stack.use_ai(a.address)
@@ -243,6 +266,13 @@ def main(argv=None):
     th.add_argument("design", help="a .hmk design")
     th.add_argument("--use", action="store_true", help="take the thread used off your spools")
     th.set_defaults(func=cmd_threads)
+    bk = sub.add_parser("backup", help="Back up your work now, or turn nightly backups on or off")
+    bk.add_argument("--to", help="folder for the backups (a USB stick, for example)")
+    bk.add_argument("--on", action="store_true", help="every night at 02:30")
+    bk.add_argument("--off", action="store_true")
+    bk.add_argument("--list", action="store_true")
+    bk.add_argument("--restore", metavar="FILE", help="unpack a backup into a new folder beside your work")
+    bk.set_defaults(func=cmd_backup)
     ua = sub.add_parser("use-ai", help="Use the AI on another computer (your PC), or 'local' for this one")
     ua.add_argument("address", help="the PC's address, such as 192.168.1.20, or local")
     ua.set_defaults(func=cmd_use_ai)

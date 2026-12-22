@@ -537,6 +537,7 @@ class MainWindow(QMainWindow):
         tb.addAction(u)
         tb.addAction(r)
         tb.addSeparator()
+        act("Versions", self.open_versions).setToolTip("Compare with an earlier save, and bring one back")
         act("My machines", self.open_machines)
         act("Add-ons and AI", self.open_addons)
         act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
@@ -601,6 +602,41 @@ class MainWindow(QMainWindow):
         self.project = path
         self.moodboard_page.open(path)
         self.stack.setCurrentWidget(self.moodboard_page)
+
+    def new_from_template(self, key=None):
+        """Make a file from a template in the current project and open it."""
+        from .. import templates
+        if not self.project or not self.maybe_save():
+            return None
+        if key is None:
+            from .templates_dialog import TemplatesDialog
+            dlg = TemplatesDialog(self)
+            if not dlg.exec():
+                return None
+            key = dlg.key()
+        kind, obj = templates.make(key)
+        folder = os.path.join(self.project, "Designs")
+        ext = ".hmp" if kind == "sew" else ".hmk"
+        base = sewing._safe(obj["name"] if kind == "sew" else obj.name)
+        path, n = os.path.join(folder, base + ext), 2
+        while os.path.exists(path):
+            path, n = os.path.join(folder, "%s %d%s" % (base, n, ext)), n + 1
+        self.dirty = False
+        if kind == "sew":
+            obj["name"] = os.path.splitext(os.path.basename(path))[0]
+            sewing.save_pattern(path, obj)
+            self.open_pattern(path)
+        else:
+            obj.name = os.path.splitext(os.path.basename(path))[0]
+            obj.save(path)
+            self.open_path(path)
+        return path
+
+    def open_versions(self):
+        from .versions_dialog import VersionsDialog
+        dlg = VersionsDialog(self)
+        dlg.exec()
+        return dlg
 
     def new_in_project(self, kind, picture=None):
         """Start a new design inside the current project, saved there straight away."""

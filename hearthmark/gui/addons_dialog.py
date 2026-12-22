@@ -53,6 +53,16 @@ class AddonsDialog(QDialog):
         self.pc_note = QLabel("On the PC, run fdesigner share-ai first.")
         self.pc_note.setWordWrap(True)
         lay.addWidget(self.pc_note)
+        bk = QHBoxLayout()
+        bk.addWidget(QLabel("Backups of your work:"))
+        now = QPushButton("Back up now")
+        now.clicked.connect(self.backup_now)
+        on = QPushButton("Every night")
+        on.clicked.connect(self.backup_nightly)
+        bk.addWidget(now)
+        bk.addWidget(on)
+        bk.addStretch(1)
+        lay.addLayout(bk)
         row = QHBoxLayout()
         row.addStretch(1)
         cp = QPushButton("Copy the setup command")
@@ -69,3 +79,17 @@ class AddonsDialog(QDialog):
         said = []
         stack.use_ai(self.addr.text() or "local", out=said.append)
         self.pc_note.setText(" ".join(said))
+
+    def backup_now(self):
+        from .. import backup
+        try:
+            p = backup.run()
+            self.pc_note.setText("Backed up to %s." % p)
+        except OSError as e:
+            self.pc_note.setText("Backup failed: %s" % e)
+
+    def backup_nightly(self):
+        from .. import backup
+        ok = backup.install_timer() == 0
+        self.pc_note.setText("Nightly backups at 02:30 into %s." % backup.default_target() if ok else
+                             "Could not turn on the nightly timer.")

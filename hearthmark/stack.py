@@ -445,6 +445,11 @@ def doctor_lines():
             info.get("MemAvailable", 0) / 1e6, info.get("MemTotal", 0) / 1e6)))
     except OSError:
         pass
+    from . import backup
+    bks = backup.list_backups()
+    timer = os.path.exists(os.path.join(os.path.expanduser("~"), ".config", "systemd", "user", backup.UNIT + ".timer"))
+    out.append((True, "Backups", ("nightly at 02:30" if timer else "not automatic: fdesigner backup --on") +
+                ("; newest %s" % os.path.basename(bks[0]) if bks else "; none yet")))
     mdir = _paths.sub("Measurements")
     if os.path.isdir(mdir):
         private = (os.stat(mdir).st_mode & 0o077) == 0

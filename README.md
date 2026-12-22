@@ -9,6 +9,21 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.17 adds four everyday studio tools:
+
+* **Versions**: every save is kept inside the design. *Versions* shows an earlier save beside the
+  current one with what changed (shapes added, removed or recoloured, size, stitches, minutes), and
+  *Bring this version back* restores it. Undo takes it away again.
+* **Templates**: *From a template...* on a project starts an A-line or full circle skirt, a fitted
+  top or sleeveless shell, wide trousers, weighted velvet drapes, a monogram, an appliqué napkin
+  heart, a drape tie-back flower, a leather coaster or a belt panel, ready to change.
+* **Backups**: `fdesigner backup` saves a dated copy of your work (not the downloadable material
+  packs) into ~/Fdesigner Backups and keeps the newest 14. `fdesigner backup --on` does it every
+  night at 02:30, with no password. `--to` picks a USB stick; `--restore` unpacks a backup into a new
+  folder beside your work, never over it. Also under Add-ons.
+* **Portfolio PDF** on a project: a cover with your notes and mood board, a page per design and a
+  page per pattern with the garment on the body.
+
 Version 0.16 adds four roadmap items:
 
 * **Appliqué**: set an area's stitch to *Appliqué*. It sews a placement line, stops so you can lay
@@ -246,6 +261,7 @@ fdesigner sizes                   space used by Fdesigner Studio and Tax Suite, 
 fdesigner setup --edition studio  the PC atelier (add --with fabrics-8k for 8K fabrics)
 fdesigner share-ai                on the PC: let the Pi use its AI (asks first; --stop undoes)
 fdesigner use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this computer again)
+fdesigner backup                  back up your work now (--on nightly, --list, --restore FILE)
 ```
 
 ## Before you stitch good fabric

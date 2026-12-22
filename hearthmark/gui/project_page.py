@@ -61,6 +61,16 @@ class ProjectPage(QWidget):
             b.clicked.connect(lambda _=False, k=key: self.win.new_in_project(k))
             row.addWidget(b)
             self.design_buttons.append(b)
+        b = QPushButton("From a template...")
+        b.setToolTip("Skirts, tops, trousers, drapes, monograms, appliqu\u00e9, tie-backs and leather stamps to start from")
+        b.clicked.connect(lambda: self.win.new_from_template())
+        row.addWidget(b)
+        self.design_buttons.append(b)
+        b = QPushButton("Portfolio PDF")
+        b.setToolTip("One PDF of this project's work: mood board, designs and patterns")
+        b.clicked.connect(self.portfolio)
+        row.addWidget(b)
+        self.design_buttons.append(b)
         b = QPushButton("Mood board")
         b.setToolTip("Pin pictures, color and material swatches, notes and this collection's designs on one board.")
         b.clicked.connect(lambda: self.win.open_moodboard(self.path))
@@ -343,3 +353,17 @@ class ProjectPage(QWidget):
             msg += "\n\nNot made: %s. See the Problems list." % ", ".join(missed)
         self.last_run = run
         QMessageBox.information(self, "Make everything", msg)
+
+    def portfolio(self, path=None):
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        from .. import portfolio
+        path = path or os.path.join(self.path, "Outputs", os.path.basename(self.path) + " portfolio.pdf")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            n = portfolio.make_pdf(self.path, path)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if self.isVisible():
+            QMessageBox.information(self, "Portfolio", "Saved %s (%d pages)." % (path, n))
+        return path

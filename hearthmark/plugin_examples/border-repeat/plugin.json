@@ -1,0 +1,3 @@
+{"name": "Border repeat", "version": "1.0", "license": "GPL-3.0-or-later", "author": "Fdesigner Studio",
+ "description": "Repeats the design side by side along the hoop to make a border, and saves a plain outline list.",
+ "module": "plugin.py"}

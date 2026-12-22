@@ -96,11 +96,25 @@ DESIGNS = [
 
 def all_templates():
     """[(key, title, description, kind)] for the dialog: sewing ("sew") and designs."""
-    return [(k, t, d, "sew") for k, t, d, *_ in SEWING] + [(k, t, d, kind) for k, t, d, kind, *_ in DESIGNS]
+    from . import plugins
+    return ([(k, t, d, "sew") for k, t, d, *_ in SEWING] + [(k, t, d, kind) for k, t, d, kind, *_ in DESIGNS] +
+            [(k, t, d, kind) for k, t, d, kind, _f in plugins.templates()])
 
 
 def make(key, name=None):
     """("sew", pattern dict) or (kind, Design) for a template."""
+    if key.startswith("plugin:"):
+        from . import plugins
+        for k, title, _d, kind, func in plugins.templates():
+            if k == key:
+                obj = func()
+                if kind == "sew":
+                    obj["name"] = name or obj.get("name") or title
+                else:
+                    obj.name = name or obj.name or title
+                    obj.kind = kind
+                return kind, obj
+        raise KeyError(key)
     for k, title, _d, garment, opts, motion in SEWING:
         if k == key:
             pat = sewing.new_pattern(name or title, garment)

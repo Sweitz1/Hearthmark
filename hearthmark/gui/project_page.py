@@ -66,6 +66,11 @@ class ProjectPage(QWidget):
         b.clicked.connect(lambda: self.win.new_from_template())
         row.addWidget(b)
         self.design_buttons.append(b)
+        b = QPushButton("Can I sell this?")
+        b.setToolTip("Checks every design in the project: fonts, materials, pictures, stitch files, brand names")
+        b.clicked.connect(lambda: self.check_licences())
+        row.addWidget(b)
+        self.design_buttons.append(b)
         b = QPushButton("Portfolio PDF")
         b.setToolTip("One PDF of this project's work: mood board, designs and patterns")
         b.clicked.connect(self.portfolio)
@@ -367,3 +372,13 @@ class ProjectPage(QWidget):
         if self.isVisible():
             QMessageBox.information(self, "Portfolio", "Saved %s (%d pages)." % (path, n))
         return path
+
+    def check_licences(self):
+        from PySide6.QtWidgets import QMessageBox
+        from .. import licensing
+        rows = licensing.check_project(self.path)
+        if self.isVisible():
+            mark = {licensing.OK: "\u2714", licensing.CHECK: "\u26a0", licensing.STOP: "\u2716"}
+            QMessageBox.information(self, "Can I sell this?", ("\n\n".join("%s %s" % (mark[l], t) for l, t in rows)
+                                                               or "No designs yet.") + "\n\nA reminder, not legal advice.")
+        return rows

@@ -180,6 +180,35 @@ def cmd_mold(a):
     return 0
 
 
+def cmd_licences(a):
+    from . import licensing
+    if os.path.isdir(a.target):
+        rows = licensing.check_project(a.target)
+    else:
+        from .model import Design
+        rows = licensing.check(Design.load(a.target))
+    for lvl, line in rows:
+        print({"ok": "OK   ", "check": "CHECK", "stop": "STOP "}[lvl] + " " + line)
+    print("A reminder, not legal advice.")
+    return 0
+
+
+def cmd_plugins(a):
+    from . import licensing, plugins
+    if a.example:
+        print("Copied: %s" % (", ".join(plugins.install_examples()) or "nothing new"))
+    if a.on or a.off:
+        plugins.set_enabled(a.on or a.off, bool(a.on))
+    on = plugins.enabled()
+    found = plugins.found()
+    if not found:
+        print("No plugins in %s. Try: fdesigner plugins --example" % plugins.folder())
+    for key, meta in found:
+        print("[%s] %-18s %s" % ("on " if key in on else "off", key, meta.get("description", "")))
+        print("      " + licensing.check_plugin(meta)[1])
+    return 0
+
+
 def cmd_threads(a):
     from . import inventory, stitches
     from .model import Design
@@ -310,6 +339,14 @@ def main(argv=None):
     mo.add_argument("source")
     mo.add_argument("-o", "--output", required=True, help="mold.stl (two-part: ' top.stl' and ' bottom.stl')")
     mo.set_defaults(func=cmd_mold)
+    lc = sub.add_parser("licences", aliases=["licenses"], help="Can I sell this? Check a design or a project folder")
+    lc.add_argument("target")
+    lc.set_defaults(func=cmd_licences)
+    pl = sub.add_parser("plugins", help="List plugins, turn one on or off, or add the example")
+    pl.add_argument("--on", metavar="NAME")
+    pl.add_argument("--off", metavar="NAME")
+    pl.add_argument("--example", action="store_true")
+    pl.set_defaults(func=cmd_plugins)
     th = sub.add_parser("threads", help="Thread each needle needs, checked against My threads, with the cost")
     th.add_argument("design", help="a .hmk design")
     th.add_argument("--use", action="store_true", help="take the thread used off your spools")

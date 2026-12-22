@@ -441,11 +441,19 @@ class Workspace(QWidget):
         self.laser_btn = QPushButton("Laser engrave or cut (G-code)")
         self.laser_btn.setToolTip("For GRBL diode and CO2 lasers: LaserGRBL, LightBurn, xTool, Sculpfun, Ortur...")
         self.laser_btn.clicked.connect(lambda: self.win.export_laser())
+        self.sell_btn = QPushButton("Can I sell this?")
+        self.sell_btn.setToolTip("Checks fonts, materials, pictures, stitch files and brand names")
+        self.sell_btn.clicked.connect(lambda: self.win.check_licences())
+        self.plugin_btn = QPushButton("Plugin tools")
+        from PySide6.QtWidgets import QMenu
+        self.plugin_menu = QMenu(self.plugin_btn)
+        self.plugin_btn.setMenu(self.plugin_menu)
+        self.plugin_btn.setVisible(False)
         self.threads_btn = QPushButton("My threads and prices")
         self.threads_btn.setToolTip("Spools at home, what this design needs, and what it costs")
         self.threads_btn.clicked.connect(self.win.open_threads)
         for b in (self.make_btn, self.play_btn, self.export_btn, self.send_machine, self.stitch_picture, self.draw_export,
-                  self.cut_btn, self.laser_btn, self.threads_btn):
+                  self.cut_btn, self.laser_btn, self.threads_btn, self.sell_btn, self.plugin_btn):
             self.right.addWidget(b)
 
     def set_tool(self, key):
@@ -515,6 +523,10 @@ class MainWindow(QMainWindow):
         from .studio import Studio
         self.studio = Studio(self)
         self._menus()
+        try:
+            self.refresh_plugins()
+        except Exception:  # noqa: BLE001 - a broken plugin must never stop the app
+            pass
         self.stack.currentChanged.connect(lambda i: self.studio.update_visibility())
         c = self.work.canvas
         c.shapeDrawn.connect(self.add_drawn)
@@ -551,9 +563,11 @@ class MainWindow(QMainWindow):
         tb.addAction(u)
         tb.addAction(r)
         tb.addSeparator()
+        act("Camera", self.open_camera).setToolTip("Measure a photo to true size, or read a fabric's colour")
         act("Versions", self.open_versions).setToolTip("Compare with an earlier save, and bring one back")
         act("My machines", self.open_machines)
         act("Add-ons and AI", self.open_addons)
+        act("Plugins", self.open_plugins)
         act("Help", lambda: dialogs.HelpDialog(self).exec(), QKeySequence.HelpContents)
         tb.addSeparator()
         from PySide6.QtGui import QActionGroup
@@ -645,6 +659,82 @@ class MainWindow(QMainWindow):
             obj.save(path)
             self.open_path(path)
         return path
+
+    # ---- camera, plugins, licences -------------------------------------
+    def open_camera(self):
+        from .camera_dialog import CameraDialog
+        dlg = CameraDialog(self)
+        dlg.exec()
+        return dlg
+
+    def use_true_size_photo(self, img, scale):
+        from .. import camera
+        data, key, size = encode_underlay(img)
+        self.images[key] = data
+        k = img.width / size[0]                 # the stored picture may be smaller than the photo
+        before = self.state()
+        self.design.underlay = camera.placement(size, scale * k, self.design.hoop_size(), key)
+        self.design.underlay_image = data
+        self.design.sources.append({"kind": "photo", "name": "camera photo (yours)"})
+        self._push(before, "Photo at true size")
+
+    def colour_selected(self, hex_color):
+        sel = self.selected_shapes() if self.stack.currentWidget() is self.work else []
+        if not sel:
+            QApplication.clipboard().setText(hex_color)
+            self.statusBar().showMessage("Colour %s copied; select shapes first to colour them." % hex_color, 8000)
+            return
+        ids = {s.id for s in sel}
+
+        def fn(d):
+            for sh in d.shapes:
+                if sh.id in ids:
+                    sh.color = hex_color
+        self.change("Fabric colour from the camera", fn)
+
+    def open_plugins(self):
+        from .plugins_dialog import PluginsDialog
+        dlg = PluginsDialog(self)
+        dlg.exec()
+        self.refresh_plugins()
+        return dlg
+
+    def refresh_plugins(self):
+        from .. import plugins
+        m = self.work.plugin_menu
+        m.clear()
+        for title, func in plugins.tools():
+            m.addAction(title, lambda f=func, t=title: self.run_plugin_tool(f, t))
+        for title, ext, func in plugins.exports():
+            m.addAction("Save: " + title, lambda f=func, e=ext, t=title: self.run_plugin_export(f, e, t))
+        self.work.plugin_btn.setVisible(not m.isEmpty())
+
+    def run_plugin_tool(self, func, title):
+        try:
+            self.change(title, func)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Plugin", "The plugin tool failed: %s" % e)
+
+    def run_plugin_export(self, func, ext, title, path=None):
+        path = path or self._save_as(title, self.design.name + ext, "*%s" % ext)
+        if not path:
+            return None
+        try:
+            func(self.design, path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Plugin", "The plugin export failed: %s" % e)
+            return None
+        self.statusBar().showMessage("Saved %s" % path, 8000)
+        return path
+
+    def check_licences(self, show=True):
+        from .. import licensing
+        rows = licensing.check(self.design)
+        if show and self.isVisible():
+            mark = {licensing.OK: "✔", licensing.CHECK: "⚠", licensing.STOP: "✖"}
+            QMessageBox.information(self, "Can I sell this?", "\n\n".join("%s %s" % (mark[l], t) for l, t in rows) +
+                                    "\n\nA reminder, not legal advice.")
+        return rows
 
     def open_versions(self):
         from .versions_dialog import VersionsDialog
@@ -938,6 +1028,7 @@ class MainWindow(QMainWindow):
         try:
             if path.lower().endswith(".svg"):
                 shapes = importers.load_svg(path)
+                self.design.sources.append({"kind": "drawing", "name": os.path.basename(path)})
             else:
                 limit = colors.NEEDLES if self.mode == "embroider" else 16
                 hw, hh = self.design.hoop_size()
@@ -982,6 +1073,7 @@ class MainWindow(QMainWindow):
         before = self.state()
         self.design.underlay = place
         self.design.underlay_image = data
+        self.design.sources.append({"kind": "picture", "name": os.path.basename(path)})
         if dlg.key() != "guide":
             shapes = self._extract(dlg, data, place)
             self.design.shapes.extend(shapes)
@@ -1714,6 +1806,7 @@ class MainWindow(QMainWindow):
             elif ext in importers.STITCH_TYPES:
                 blocks = importers.load_stitch_file(path)
                 d = Design(name=os.path.splitext(os.path.basename(path))[0])
+                d.sources.append({"kind": "stitch file", "name": os.path.basename(path)})
                 plan = stitches.StitchPlan()
                 xs = [x for c, segs in blocks for seg in segs for x, y in seg]
                 ys = [y for c, segs in blocks for seg in segs for x, y in seg]

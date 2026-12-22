@@ -375,4 +375,5 @@ def text_shapes(text, font_family="Serif", height_mm=30.0, color="#1b2a4a", bold
     geom = polygon_from_rings(rings)
     if geom.is_empty:
         return []
-    return [Shape(geometry=geom, color=color, name="Text: %s" % text)]
+    from PySide6.QtGui import QFontInfo
+    return [Shape(geometry=geom, color=color, name="Text: %s" % text, font=QFontInfo(font).family())]

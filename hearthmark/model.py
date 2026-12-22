@@ -44,6 +44,7 @@ class Shape:
     pattern: dict = None                # a seed pattern recipe used as the fill (see patterns.py)
     pattern_size: float = 25.0          # size of one pattern or material tile, mm
     material: dict = None               # {"key", "name", "credit"}: a material picture in Design.textures
+    font: str = ""                      # for typed text: the font family it was made with
 
     @property
     def is_area(self):
@@ -54,6 +55,7 @@ class Shape:
                 "angle": self.angle, "line_width": self.line_width,
                 "pattern": self.pattern, "pattern_size": self.pattern_size,
                 "material": self.material,
+                **({"font": self.font} if self.font else {}),
                 "geometry": mapping(self.geometry)}
 
     @classmethod
@@ -62,7 +64,8 @@ class Shape:
                    stitch=d.get("stitch", "auto"), angle=float(d.get("angle", 45.0)),
                    line_width=float(d.get("line_width", 0.0)), name=d.get("name", ""),
                    id=d.get("id") or new_id(), pattern=d.get("pattern"),
-                   pattern_size=float(d.get("pattern_size", 25.0)), material=d.get("material"))
+                   pattern_size=float(d.get("pattern_size", 25.0)), material=d.get("material"),
+                   font=d.get("font", ""))
 
     def copy(self):
         return Shape.from_json(json.loads(json.dumps(self.to_json())))
@@ -85,6 +88,7 @@ class Design:
     kind: str = "embroider"              # what it is for: embroider, draw or leather (picks the workspace)
     relief: dict = None                  # leather/relief settings, see relief.DEFAULTS
     textures: dict = field(default_factory=dict)   # material key -> JPEG tile, stored as textures/<key>.jpg
+    sources: list = field(default_factory=list)    # [{"kind", "name"}]: pictures and files brought in (licence check)
 
     # ---- geometry helpers -------------------------------------------------
     def bounds(self):
@@ -184,6 +188,7 @@ class Design:
                 "needles": {str(k): v for k, v in self.needles.items()},
                 "density": self.density,
                 "underlay": self.underlay, "kind": self.kind, "relief": self.relief,
+                **({"sources": self.sources} if self.sources else {}),
                 "shapes": [s.to_json() for s in self.shapes]}
 
     @classmethod
@@ -193,6 +198,7 @@ class Design:
                    needles={int(k): v for k, v in d.get("needles", {}).items()},
                    density=float(d.get("density", 1.0)),
                    underlay=d.get("underlay"), kind=d.get("kind", "embroider"), relief=d.get("relief"),
+                   sources=list(d.get("sources") or []),
                    shapes=[Shape.from_json(s) for s in d.get("shapes", [])])
 
     def save(self, path, preview_png=None):

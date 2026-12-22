@@ -5,7 +5,7 @@ Priority: optional
 Architecture: all
 Maintainer: Fdesigner Studio project <noreply@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-shapely, python3-numpy, python3-pil, python3-reportlab
-Recommends: fonts-dejavu-core, prusa-slicer, python3-serial, cups-client, ffmpeg
+Recommends: fonts-dejavu-core, prusa-slicer, python3-serial, cups-client, ffmpeg, python3-pyside6.qtmultimedia, python3-pyside6.qtmultimediawidgets, fontconfig
 Provides: hearthmark
 Replaces: hearthmark (<< 0.14.0)
 Conflicts: hearthmark (<< 0.14.0)

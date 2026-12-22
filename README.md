@@ -9,6 +9,19 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.19 adds **camera assist, licence checks and plugins**:
+
+* **Camera**: take a photo with a webcam (or open one from your phone), click both ends of something
+  you know the size of (a ruler, a bank card, A4 or Letter paper, the hoop) and the photo becomes a
+  guide at true size, so a design lands exactly on a pocket, collar or hooped piece. Or click the
+  fabric to read its colour and nearest thread, and use it on the selected shapes.
+* **Can I sell this?** checks a design or a whole project: the licence inside each font used for
+  text, where material pictures came from, pictures, drawings and stitch files brought in, and words
+  that look like brand or character names. A reminder, not legal advice. `fdesigner licences`.
+* **Plugins**: folders of Python in ~/Fdesigner/Plugins that add tools, exports and templates. Each
+  one stays off until you turn it on (it runs with your permissions), its licence is shown, and a
+  broken one is skipped. *Add the example plugin* installs "Border repeat". `fdesigner plugins`.
+
 Version 0.18 adds **laser engraving, CNC carving and molds**:
 
 * **Laser engrave or cut (G-code)** for GRBL diode and CO2 lasers (LaserGRBL, LightBurn, xTool,
@@ -277,6 +290,8 @@ fdesigner use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this compu
 fdesigner laser design.hmk -o x.gcode --mode both --material leather
 fdesigner carve stamp.hmk -o x.nc  CNC router G-code (roughing + ball-nose finish)
 fdesigner mold stamp.hmk -o x.stl  open mold; or an .stl source for a two-part mold
+fdesigner licences MyProject/      can I sell this? (fonts, materials, pictures, brands)
+fdesigner plugins --example       add the example plugin; --on NAME / --off NAME
 fdesigner backup                  back up your work now (--on nightly, --list, --restore FILE)
 ```
 

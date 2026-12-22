@@ -14,7 +14,7 @@ sed "s/@VERSION@/$VERSION/" packaging/control > "$P/DEBIAN/control"
 install -m 755 share/fdesigner-bin "$P/usr/bin/fdesigner"
 ln -s fdesigner "$P/usr/bin/hearthmark"          # the command's name before 0.14 keeps working
 # the program (its Python package keeps the internal name "hearthmark")
-for f in $(cd . && find hearthmark third_party -name '*.py' -o -name LICENSE); do
+for f in $(cd . && find hearthmark third_party -name '*.py' -o -name LICENSE -o -name plugin.json); do
   install -D -m 644 "$f" "$P/usr/lib/$NAME/$f"
 done
 cp -r data/samples "$P/usr/share/$NAME/samples"

@@ -402,6 +402,17 @@ class Workspace(QWidget):
         self.send_printer = QPushButton("Send to my 3D printer")
         self.send_printer.clicked.connect(self.win.send_to_printer)
         f.addWidget(self.send_printer)
+        b = QPushButton("CNC carving (G-code)")
+        b.setToolTip("Carve it in wood, MDF or wax on a router: roughing, then a ball-nose finish")
+        b.clicked.connect(lambda: self.win.export_cnc())
+        f.addWidget(b)
+        b = QPushButton("Mold to cast it (STL)")
+        b.setToolTip("An open mold for silicone, resin, plaster, soap or wax, with how much to mix")
+        b.clicked.connect(lambda: self.win.export_mold())
+        f.addWidget(b)
+        b = QPushButton("Two-part mold from a 3D model or scan...")
+        b.clicked.connect(lambda: self.win.export_two_part())
+        f.addWidget(b)
         b = QPushButton("Save the height map (16-bit PNG)")
         b.clicked.connect(lambda: self.win.export_relief(height_map=True))
         f.addWidget(b)
@@ -427,11 +438,14 @@ class Workspace(QWidget):
         self.cut_btn = QPushButton("Cutter or laser file (SVG, DXF, PLT)")
         self.cut_btn.setToolTip("Outlines for a vinyl, fabric or laser cutter; appliqu\u00e9 patches can be cut before stitching")
         self.cut_btn.clicked.connect(self.win.export_cut_file)
+        self.laser_btn = QPushButton("Laser engrave or cut (G-code)")
+        self.laser_btn.setToolTip("For GRBL diode and CO2 lasers: LaserGRBL, LightBurn, xTool, Sculpfun, Ortur...")
+        self.laser_btn.clicked.connect(lambda: self.win.export_laser())
         self.threads_btn = QPushButton("My threads and prices")
         self.threads_btn.setToolTip("Spools at home, what this design needs, and what it costs")
         self.threads_btn.clicked.connect(self.win.open_threads)
         for b in (self.make_btn, self.play_btn, self.export_btn, self.send_machine, self.stitch_picture, self.draw_export,
-                  self.cut_btn, self.threads_btn):
+                  self.cut_btn, self.laser_btn, self.threads_btn):
             self.right.addWidget(b)
 
     def set_tool(self, key):
@@ -1519,6 +1533,101 @@ class MainWindow(QMainWindow):
             return None
         self.statusBar().showMessage("Saved %s: %d cut lines at true size." % (os.path.basename(path), n), 8000)
         return path
+
+    def _save_as(self, title, name, flt):
+        path, _ = QFileDialog.getSaveFileName(self, title, os.path.join(home_folder("Exports"), name), flt)
+        return path or None
+
+    def export_laser(self, path=None, mat=None, mode=None):
+        from .. import engrave
+        if not self.design.shapes:
+            return None
+        if mat is None:
+            from .make_dialogs import LaserDialog
+            dlg = LaserDialog(self)
+            if not dlg.exec():
+                return None
+            mat, mode = dlg.values()["mat"], dlg.values()["mode"]
+        path = path or self._save_as("Laser file", self.design.name + " laser.gcode", "G-code (*.gcode *.nc)")
+        if not path:
+            return None
+        try:
+            info = engrave.write(self.design, path, mode=mode or "engrave", mat=mat)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Laser file", str(e))
+            return None
+        self.statusBar().showMessage("Saved %s: %.0f x %.0f mm, about %d minutes. Frame it and test on scrap first."
+                                     % (os.path.basename(path), info["width"], info["height"],
+                                        max(1, round(info["minutes"]))), 12000)
+        return path
+
+    def export_cnc(self, path=None, tools=None):
+        from .. import cnc
+        if not self.design.shapes:
+            return None
+        if tools is None:
+            from .make_dialogs import CncDialog
+            dlg = CncDialog(self)
+            if not dlg.exec():
+                return None
+            tools = dlg.values()
+        path = path or self._save_as("CNC carving", self.design.name + " carve.nc", "G-code (*.nc *.gcode)")
+        if not path:
+            return None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            info = cnc.write(self.design, path, **tools)
+        except (OSError, ValueError) as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "CNC carving", str(e))
+            return None
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Saved %s: stock %.0f x %.0f mm, %.1f mm deep, about %d minutes."
+                                     % (os.path.basename(path), info["width"], info["height"], info["depth"],
+                                        max(1, round(info["minutes"]))), 12000)
+        return path
+
+    def export_mold(self, path=None):
+        from .. import molds
+        if not self.design.shapes:
+            return None
+        path = path or self._save_as("Mold", self.design.name + " mold.stl", "STL (*.stl);;3MF (*.3mf)")
+        if not path:
+            return None
+        if not path.lower().endswith((".stl", ".3mf")):
+            path += ".stl"
+        try:
+            info = molds.box_mold(self.design, path, step_mm=self.work.relief_detail.currentData())
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Mold", str(e))
+            return None
+        msg = ("Saved %s\n\n%.0f x %.0f mm, %.1f mm tall. Mix about %.0f ml of silicone, resin or plaster "
+               "(a little extra for spills). Print it in PETG or resin; for chocolate or skin, make a "
+               "food-safe silicone mold from a print instead." % (path, info["width"], info["depth"],
+                                                                 info["height"], info["ml"]))
+        self.statusBar().showMessage(msg.split("\n\n")[1], 12000)
+        if self.isVisible():
+            QMessageBox.information(self, "Mold", msg)
+        return path
+
+    def export_two_part(self, model=None, out_base=None):
+        from .. import molds
+        if model is None:
+            model, _ = QFileDialog.getOpenFileName(self, "3D model or scan to mold", os.path.expanduser("~"),
+                                                   "3D files (*.stl *.3mf *.obj *.ply *.glb)")
+            if not model:
+                return None
+        out_base = out_base or os.path.join(home_folder("Exports"), os.path.splitext(os.path.basename(model))[0] + " mold")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            paths = molds.two_part(model, out_base)
+        except Exception as e:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Two-part mold", str(e))
+            return None
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Saved %s" % ", ".join(os.path.basename(p) for p in paths), 12000)
+        return paths
 
     def export_picture(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save as picture", os.path.join(home_folder("Exports"), self.design.name),

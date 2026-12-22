@@ -9,6 +9,19 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.18 adds **laser engraving, CNC carving and molds**:
+
+* **Laser engrave or cut (G-code)** for GRBL diode and CO2 lasers (LaserGRBL, LightBurn, xTool,
+  Sculpfun, Ortur, Atomstack). Areas are filled back and forth, lines are traced, and cut mode cuts
+  holes before outlines. Starting settings for leather, plywood, wood, felt, cotton, card, cork and
+  acrylic; always test on scrap. Never laser PVC, vinyl or faux leather. `fdesigner laser`.
+* **CNC carving (G-code)** carves a stamp, plate or relief tile in wood, MDF, wax or HDPE on a GRBL
+  router: a flat end mill roughs it in layers, then a ball nose finishes it. The bit's shape is
+  allowed for, so it never cuts below the design. It pauses before each bit change. `fdesigner carve`.
+* **Molds**: *Mold to cast it* makes an open mold of a relief for silicone, resin, plaster, soap or
+  wax and says how many ml to mix. *Two-part mold* turns any STL, 3MF, OBJ or scan into two halves
+  with alignment keys and a pour hole (Studio engines). `fdesigner mold`.
+
 Version 0.17 adds four everyday studio tools:
 
 * **Versions**: every save is kept inside the design. *Versions* shows an earlier save beside the
@@ -261,6 +274,9 @@ fdesigner sizes                   space used by Fdesigner Studio and Tax Suite, 
 fdesigner setup --edition studio  the PC atelier (add --with fabrics-8k for 8K fabrics)
 fdesigner share-ai                on the PC: let the Pi use its AI (asks first; --stop undoes)
 fdesigner use-ai 192.168.1.20     on the Pi: use the PC's AI (local = this computer again)
+fdesigner laser design.hmk -o x.gcode --mode both --material leather
+fdesigner carve stamp.hmk -o x.nc  CNC router G-code (roughing + ball-nose finish)
+fdesigner mold stamp.hmk -o x.stl  open mold; or an .stl source for a two-part mold
 fdesigner backup                  back up your work now (--on nightly, --list, --restore FILE)
 ```
 

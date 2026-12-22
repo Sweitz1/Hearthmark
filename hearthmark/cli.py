@@ -149,6 +149,37 @@ def cmd_cutfile(a):
     return 0
 
 
+def cmd_laser(a):
+    from . import engrave
+    from .model import Design
+    info = engrave.write(Design.load(a.design), a.output, mode=a.mode, mat=a.material)
+    print("Saved %s: %.0f x %.0f mm on %s, about %d minutes. Frame it and test on scrap first."
+          % (a.output, info["width"], info["height"], info["material"], max(1, round(info["minutes"]))))
+    print(engrave.NEVER)
+    return 0
+
+
+def cmd_carve(a):
+    from . import cnc
+    from .model import Design
+    info = cnc.write(Design.load(a.design), a.output, rough=a.rough, finish=a.finish)
+    print("Saved %s: stock %.0f x %.0f mm, %.1f mm deep, about %d minutes."
+          % (a.output, info["width"], info["height"], info["depth"], max(1, round(info["minutes"]))))
+    return 0
+
+
+def cmd_mold(a):
+    from . import molds
+    if a.source.lower().endswith(".hmk"):
+        from .model import Design
+        info = molds.box_mold(Design.load(a.source), a.output)
+        print("Saved %s: %.0f x %.0f mm. Mix about %.0f ml." % (a.output, info["width"], info["depth"], info["ml"]))
+    else:
+        for p in molds.two_part(a.source, os.path.splitext(a.output)[0]):
+            print("Saved %s" % p)
+    return 0
+
+
 def cmd_threads(a):
     from . import inventory, stitches
     from .model import Design
@@ -262,6 +293,23 @@ def main(argv=None):
     cf.add_argument("--applique", action="store_true", help="only the appliqué patches")
     cf.add_argument("--tool", choices=["blade", "laser"], default="blade")
     cf.set_defaults(func=cmd_cutfile)
+    la = sub.add_parser("laser", help="G-code for a GRBL laser: engrave, cut, or both")
+    la.add_argument("design")
+    la.add_argument("-o", "--output", required=True)
+    la.add_argument("--mode", choices=["engrave", "cut", "both"], default="engrave")
+    la.add_argument("--material", choices=sorted(__import__("hearthmark.engrave", fromlist=["x"]).MATERIALS),
+                    default="leather")
+    la.set_defaults(func=cmd_laser)
+    cv = sub.add_parser("carve", help="CNC router G-code that carves a stamp, plate or relief")
+    cv.add_argument("design")
+    cv.add_argument("-o", "--output", required=True)
+    cv.add_argument("--rough", default="flat-3")
+    cv.add_argument("--finish", default="ball-1.5")
+    cv.set_defaults(func=cmd_carve)
+    mo = sub.add_parser("mold", help="A mold: open mold from a .hmk, or two-part mold from an STL/3MF/OBJ")
+    mo.add_argument("source")
+    mo.add_argument("-o", "--output", required=True, help="mold.stl (two-part: ' top.stl' and ' bottom.stl')")
+    mo.set_defaults(func=cmd_mold)
     th = sub.add_parser("threads", help="Thread each needle needs, checked against My threads, with the cost")
     th.add_argument("design", help="a .hmk design")
     th.add_argument("--use", action="store_true", help="take the thread used off your spools")

@@ -209,6 +209,32 @@ def cmd_plugins(a):
     return 0
 
 
+def cmd_aipparel(a):
+    from . import aipparel, paths, sewing
+    if a.ask == "setup":
+        return aipparel.setup(yes=a.yes)
+    if (a.ask == "status" or not a.ask) and not a.image:
+        for ok, line in aipparel.check():
+            print(("OK   " if ok else "FIX  ") + line)
+        print("%s: %s" % aipparel.status_line()[1:])
+        return 0
+    kind = "image" if a.image else "occasion" if a.occasion else "editing" if a.change else "description"
+    pat = sewing.load_pattern(a.change) if a.change else None
+    text = "" if a.ask == "status" else a.ask
+    pats = aipparel.generate(kind, text, image=a.image, pattern=pat, progress=lambda t: print("...", t))
+    folder = a.to or paths.sub("AI patterns")
+    os.makedirs(folder, exist_ok=True)
+    for p in pats:
+        dest = os.path.join(folder, sewing._safe(p["name"]) + ".hmp")
+        n = 2
+        while os.path.exists(dest):
+            dest, n = os.path.join(folder, "%s %d.hmp" % (sewing._safe(p["name"]), n)), n + 1
+        sewing.save_pattern(dest, p)
+        print("Saved %s (%d pieces). Check it with a toile before cutting good fabric." % (
+            dest, len(p["options"]["_panels"])))
+    return 0
+
+
 def cmd_threads(a):
     from . import inventory, stitches
     from .model import Design
@@ -347,6 +373,15 @@ def main(argv=None):
     pl.add_argument("--off", metavar="NAME")
     pl.add_argument("--example", action="store_true")
     pl.set_defaults(func=cmd_plugins)
+    ap = sub.add_parser("aipparel", help="Experimental AI pattern maker: setup, status, or describe a garment")
+    ap.add_argument("ask", nargs="?", default="status",
+                    help='"setup", "status", or what you want, such as "a wrap dress with flutter sleeves"')
+    ap.add_argument("--image", help="make a pattern from a photo or sketch (then the text can be empty)")
+    ap.add_argument("--occasion", action="store_true", help="the text is an occasion, not a description")
+    ap.add_argument("--change", metavar="PATTERN.hmp", help="change this pattern as the text says")
+    ap.add_argument("--to", help="folder for the new patterns (default ~/Fdesigner/AI patterns)")
+    ap.add_argument("--yes", action="store_true")
+    ap.set_defaults(func=cmd_aipparel)
     th = sub.add_parser("threads", help="Thread each needle needs, checked against My threads, with the cost")
     th.add_argument("design", help="a .hmk design")
     th.add_argument("--use", action="store_true", help="take the thread used off your spools")

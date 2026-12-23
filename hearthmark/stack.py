@@ -445,6 +445,8 @@ def doctor_lines():
             info.get("MemAvailable", 0) / 1e6, info.get("MemTotal", 0) / 1e6)))
     except OSError:
         pass
+    from . import aipparel
+    out.append(aipparel.status_line())
     from . import backup
     bks = backup.list_backups()
     timer = os.path.exists(os.path.join(os.path.expanduser("~"), ".config", "systemd", "user", backup.UNIT + ".timer"))

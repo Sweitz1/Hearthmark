@@ -30,6 +30,18 @@ from . import sewing
 # Words in a scanner's column or row names -> Fdesigner Studio measurement. First match wins, so the
 # more specific names come first.
 ALIASES = [
+    # Chinese labels, as on body scanners made in China (HOWBODY, Visbody and others)
+    ("waist_to_floor", r"腰.*(地|底)|腰高"),
+    ("back_length", r"背长|后背长"),
+    ("sleeve_length", r"袖长|臂长"),
+    ("upper_arm", r"上臂围|臂围"),
+    ("wrist", r"腕围"),
+    ("knee", r"膝围"),
+    ("neck", r"颈围|领围"),
+    ("bust", r"胸围"),
+    ("waist", r"腰围"),
+    ("hip", r"臀围"),
+    ("height", r"身高"),
     ("waist_to_floor", r"waist.*(floor|ground)|outseam|waist height"),
     ("waist_to_knee", r"waist.*knee"),
     ("waist_to_hip", r"waist.*hip"),
@@ -51,7 +63,9 @@ ALIASES = [
     ("hip", r"hip|seat"),
     ("height", r"height|stature"),
 ]
-SKIP = r"(under.?bust|high.?hip|low.?hip|thigh|calf|ankle|forearm|volume|weight|mass|fat|bmi|area|lean|percent|%|abdomen)"
+SKIP = (r"(under.?bust|high.?hip|low.?hip|thigh|calf|ankle|forearm|volume|weight|mass|fat|bmi|area|lean|percent|%|"
+        r"abdomen|water|protein|mineral|visceral|metabol|impedance|posture|score|\bage\b|"
+        r"体重|体脂|脂肪|肌肉|水分|蛋白|骨|内脏|代谢|阻抗|体态|评分|年龄|大腿|小腿|下胸)")
 
 
 def match_name(name):
@@ -90,12 +104,65 @@ def _guess_unit(values):
     return "mm"
 
 
+def _xlsx_rows(path):
+    """Cells of the first sheet of an Excel .xlsx file as text rows (no extra library needed)."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(path) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", ns):
+                shared.append("".join(t.text or "" for t in si.iter("{%s}t" % ns["m"])))
+        sheets = sorted(n for n in z.namelist() if n.startswith("xl/worksheets/sheet"))
+        root = ET.fromstring(z.read(sheets[0]))
+    rows = []
+    for r in root.iter("{%s}row" % ns["m"]):
+        cells = []
+        for c in r.findall("m:c", ns):
+            v = c.find("m:v", ns)
+            t = c.get("t")
+            if t == "s" and v is not None:
+                cells.append(shared[int(v.text)])
+            elif t == "inlineStr":
+                cells.append("".join(x.text or "" for x in c.iter("{%s}t" % ns["m"])))
+            else:
+                cells.append(v.text if v is not None else "")
+        rows.append(cells)
+    return rows
+
+
+def _pdf_text(path):
+    """Text of a PDF report (pdftotext from poppler-utils)."""
+    import shutil
+    import subprocess
+    if not shutil.which("pdftotext"):
+        raise ValueError("Reading PDF reports needs pdftotext: sudo apt install poppler-utils")
+    return subprocess.run(["pdftotext", "-layout", path, "-"], capture_output=True, text=True, timeout=60).stdout
+
+
+_LINE = re.compile(r"([^\d:：]{2,40}?)\s*[:：]?\s*(-?\d+(?:[.,]\d+)?)\s*(cm|mm|in|inch|inches|m)?\b")
+
+
 def read_export(path):
-    """Read a scanner's measurement file. Returns ({key: mm}, [names that were not used])."""
-    with open(path, encoding="utf-8-sig", errors="replace") as f:
-        text = f.read()
+    """Read a scanner's measurement file. Returns ({key: mm}, [names that were not used]).
+
+    CSV, TXT, JSON, Excel .xlsx, or a PDF report (each "Name value unit" found on its lines)."""
+    low = path.lower()
     rows = []        # (name, value, unit)
-    if path.lower().endswith(".json"):
+    if low.endswith(".xlsx"):
+        text = "\n".join("\t".join(c.replace("\t", " ") for c in r) for r in _xlsx_rows(path))
+    elif low.endswith(".pdf"):
+        for line in _pdf_text(path).splitlines():
+            for name, value, unit in _LINE.findall(line):
+                rows.append((name.strip(" .-|"), value, unit or ""))
+        text = None
+    else:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            text = f.read()
+    if text is None:
+        pass
+    elif low.endswith(".json"):
         def walk(obj, prefix=""):
             if isinstance(obj, dict):
                 if "name" in obj and "value" in obj:
@@ -110,7 +177,10 @@ def read_export(path):
                 rows.append((prefix, obj, ""))
         walk(json.loads(text))
     else:
-        dialect = csv.Sniffer().sniff(text[:4000], delimiters=",;\t:") if text.strip() else csv.excel
+        try:
+            dialect = csv.excel_tab if low.endswith(".xlsx") else csv.Sniffer().sniff(text[:4000], delimiters=",;\t:")
+        except csv.Error:
+            dialect = csv.excel
         table = [r for r in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in r)]
         if len(table) >= 2 and sum(1 for c in table[0] if match_name(c)) >= 3 and len(table[0]) > 3:
             header, values = table[0], table[-1]          # wide: names across, latest scan last
@@ -445,7 +515,7 @@ def measure_file(path, chart=None):
         return m, got, est, ["Measured from the 3D scan (%d faces)." % len(f)]
     found, unused = read_export(path)
     if len(found) < 3:
-        raise ValueError("No body measurements found in this file. Export the measurements as CSV or JSON "
+        raise ValueError("No body measurements found in this file. Export the measurements as Excel, CSV, JSON or a PDF report "
                          "from the scanner's app or website.")
     chart = chart or "women"
     size = sewing.nearest_size({k: found.get(k, sewing.standard_size(chart, "12")[k]) for k in ("bust", "waist", "hip")}, chart)

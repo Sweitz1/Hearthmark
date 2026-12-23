@@ -48,6 +48,11 @@ def home_folder(*parts):
     return p
 
 
+def paths_home_designs():
+    from .. import paths
+    return paths.sub("AI patterns")
+
+
 class Snapshot(QUndoCommand):
     """Undo step: the whole design before and after a change (designs are small, so this is simple and safe)."""
 
@@ -735,6 +740,30 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Can I sell this?", "\n\n".join("%s %s" % (mark[l], t) for l, t in rows) +
                                     "\n\nA reminder, not legal advice.")
         return rows
+
+    def open_aipparel(self):
+        from .aipparel_dialog import AIpparelDialog
+        dlg = AIpparelDialog(self)
+        dlg.exec()
+        return dlg
+
+    def save_ai_patterns(self, pats):
+        """Save AI-made patterns in the project (never over a file) and open the first. Returns the paths."""
+        folder = os.path.join(self.project or paths_home_designs(), "Designs")
+        os.makedirs(folder, exist_ok=True)
+        out = []
+        for pat in pats:
+            base = sewing._safe(pat["name"])
+            path, n = os.path.join(folder, base + ".hmp"), 2
+            while os.path.exists(path):
+                path, n = os.path.join(folder, "%s %d.hmp" % (base, n)), n + 1
+            pat["name"] = os.path.splitext(os.path.basename(path))[0]
+            sewing.save_pattern(path, pat)
+            out.append(path)
+        if out and self.maybe_save():
+            self.dirty = False
+            self.open_pattern(out[0])
+        return out
 
     def open_versions(self):
         from .versions_dialog import VersionsDialog

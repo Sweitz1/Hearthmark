@@ -9,6 +9,20 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.20 adds **AIpparel** and **body scanner reports**:
+
+* **Ask AIpparel...** (experimental, the PC with the NVIDIA card): AIpparel (Stanford, CVPR 2025,
+  MIT licence) is an AI taught on 120,000 sewing patterns. Describe a garment, name an occasion, show
+  it a photo or sketch, or ask it to change one of your patterns, and it answers with a GarmentCode
+  pattern that opens as a normal Fdesigner pattern. `fdesigner aipparel setup` adds it (asks first;
+  about 55 GB of downloads, 37 GB kept; its own Python 3.11 and PyTorch for CUDA 12.8 so RTX 50-series
+  cards work; the language model runs in 4-bit to fit 8 GB). Then
+  `fdesigner aipparel "a wrap dress with flutter sleeves"`. Not yet run on a real RTX 5060.
+* **Body scanner measurements** now come in from Excel (.xlsx) and PDF reports as well as CSV and
+  JSON, with Chinese labels (胸围, 腰围, 臀围, 身高 ...) as used by HOWBODY and other scanners.
+  Body composition, weight and posture numbers are left out; only tape measurements are used. On a
+  pattern: *Measurements > From a scan or scanner export*, and choose the report.
+
 Version 0.19 adds **camera assist, licence checks and plugins**:
 
 * **Camera**: take a photo with a webcam (or open one from your phone), click both ends of something
@@ -292,6 +306,8 @@ fdesigner carve stamp.hmk -o x.nc  CNC router G-code (roughing + ball-nose finis
 fdesigner mold stamp.hmk -o x.stl  open mold; or an .stl source for a two-part mold
 fdesigner licences MyProject/      can I sell this? (fonts, materials, pictures, brands)
 fdesigner plugins --example       add the example plugin; --on NAME / --off NAME
+fdesigner aipparel setup          add the AI pattern maker (PC with an NVIDIA card; asks first)
+fdesigner aipparel "a wrap dress" an AI-made pattern into ~/Fdesigner/AI patterns (--image, --change)
 fdesigner backup                  back up your work now (--on nightly, --list, --restore FILE)
 ```
 

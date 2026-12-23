@@ -61,6 +61,12 @@ class ProjectPage(QWidget):
             b.clicked.connect(lambda _=False, k=key: self.win.new_in_project(k))
             row.addWidget(b)
             self.design_buttons.append(b)
+        b = QPushButton("Ask AIpparel...")
+        b.setToolTip("Experimental: an AI pattern maker (PC with an NVIDIA card). Describe a garment, show a photo, "
+                     "or ask for a change to one of your patterns")
+        b.clicked.connect(lambda: self.win.open_aipparel())
+        row.addWidget(b)
+        self.design_buttons.append(b)
         b = QPushButton("From a template...")
         b.setToolTip("Skirts, tops, trousers, drapes, monograms, appliqu\u00e9, tie-backs and leather stamps to start from")
         b.clicked.connect(lambda: self.win.new_from_template())

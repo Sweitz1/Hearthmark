@@ -176,7 +176,7 @@ class MeasurementsDialog(QDialog):
     def auto_measure(self, path=None):
         if not path:
             path, _ = QFileDialog.getOpenFileName(self, "Body scan or measurement export", os.path.expanduser("~"),
-                                                  "Body scans and exports (*.obj *.ply *.stl *.glb *.gltf *.3mf *.off *.dae *.csv *.txt *.json);;"
+                                                  "Body scans and exports (*.obj *.ply *.stl *.glb *.gltf *.3mf *.off *.dae *.csv *.txt *.json *.xlsx *.pdf);;"
                                                   "All files (*)")
         if not path:
             return
@@ -863,7 +863,7 @@ class PatternPage(QWidget):
             self.new_person()
             return
         path, _ = QFileDialog.getOpenFileName(self, "Body scan or measurement export", os.path.expanduser("~"),
-                                              "Body scans and exports (*.obj *.ply *.stl *.glb *.gltf *.3mf *.off *.dae *.csv *.txt *.json)")
+                                              "Body scans and exports (*.obj *.ply *.stl *.glb *.gltf *.3mf *.off *.dae *.csv *.txt *.json *.xlsx *.pdf)")
         if path:
             self.edit_person(path)
 

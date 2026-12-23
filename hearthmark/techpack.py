@@ -11,6 +11,7 @@ list with construction notes and the pattern sheet.
 import datetime
 import io
 import math
+import os
 
 from . import __version__, APP_NAME, sewing
 
@@ -101,6 +102,22 @@ def spec_sheet(pat):
     return labels, [(label, vals[:len(labels)]) for label, vals in rows]
 
 
+def _stock_note(name, need_m):
+    """'; in stock: ...' from the studio records, when there are any."""
+    from . import records
+    if not os.path.exists(records.db_path()):
+        return ""
+    try:
+        con = records.connect()
+        for word in [name] + name.split():
+            ok, line = records.enough(con, word, need_m)
+            if ok is not None:
+                return "; records: " + line
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def bill_of_materials(pat):
     """[(item, details, quantity)] for the active colorway and every size."""
     from . import motion
@@ -116,12 +133,14 @@ def bill_of_materials(pat):
     sizes = sizes or [pat.get("size")]
     perimeter = 0.0
     for fabric, label in (("main", fname), ("lining", "Lining")):
-        qty = []
+        qty, first_need = [], 0
         for s in sizes:
             pieces = [p for p in sewing.pieces_for(pat, s) if p.fabric == fabric]
             if not pieces:
                 continue
             need, _pl, _w = sewing.fabric_needed(pieces, fw)
+            if s == sizes[0]:
+                first_need = need
             qty.append(("%s: " % s if s and len(sizes) > 1 else "") + "%.1f m (%.1f yd)" % (need / 1000, need / 914.4))
             if s == sizes[0]:
                 perimeter += sum(p.polygon().length * p.cut * (2 if p.on_fold else 1) for p in pieces)
@@ -129,6 +148,8 @@ def bill_of_materials(pat):
             det = "%d cm wide, colour %s" % (fw / 10, cw[fabric])
             if fabric == "main" and gsm:
                 det = "%d g/m\u00b2 (%.1f oz/yd\u00b2), " % (gsm, gsm / motion.OZ_PER_YD2) + det
+            if fabric == "main":
+                det += _stock_note(fname, first_need / 1000)
             out.append((label, det, ", ".join(qty)))
     seams_m = perimeter / 2 / 1000                          # every seam joins two edges
     thread_m = math.ceil(seams_m * 4.5 / 50) * 50 + 100     # lockstitch uses about 3x the seam, plus overlocking

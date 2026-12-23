@@ -9,6 +9,23 @@ Fdesigner Studio was called **Hearthmark** before version 0.14. The command is n
 (`hearthmark` still works), and Hearthmark files (`.hmk` designs, `.hmp` patterns) and the
 `~/Hearthmark` folder keep working. New installs keep their work in `~/Fdesigner`.
 
+Version 0.21 adds **studio records, a digital library and scan privacy**:
+
+* **Scan privacy**: a body scan is only read to measure it. The profile keeps the measurements and
+  that a scan was used, never the scan's file name; garments are shown on a plain mannequin made from
+  the measurements. *Save the base model* exports that faceless mannequin (OBJ for 3D programs, STL to
+  print a dress form). Scans are never copied unless you turn on *Keep a private copy of body scans*
+  under Add-ons (then they go in Measurements/Scans, readable only by you).
+* **Records** (toolbar): materials with what is left and a warning level, purchases with supplier,
+  price and the receipt, and what you used. Tech packs say whether your stock has enough fabric.
+  `fdesigner records` lists what is running low and this year's spending.
+* **Library**: patterns, designs, 3D models, textures, pictures, fonts and stitch files in one
+  searchable list, each with its source and licence; *Check licences* flags "personal use only".
+  Scans of people are refused. `fdesigner library add|search|check`.
+* Everything is one SQLite file (~/Fdesigner/Studio records.sqlite, readable only by you, no server,
+  no password). *Save as Excel* and *Read from Excel* go through it, so there is one main copy;
+  reading a sheet adds and updates rows and never deletes.
+
 Version 0.20 adds **AIpparel** and **body scanner reports**:
 
 * **Ask AIpparel...** (experimental, the PC with the NVIDIA card): AIpparel (Stanford, CVPR 2025,
@@ -308,6 +325,9 @@ fdesigner licences MyProject/      can I sell this? (fonts, materials, pictures,
 fdesigner plugins --example       add the example plugin; --on NAME / --off NAME
 fdesigner aipparel setup          add the AI pattern maker (PC with an NVIDIA card; asks first)
 fdesigner aipparel "a wrap dress" an AI-made pattern into ~/Fdesigner/AI patterns (--image, --change)
+fdesigner records --export r.xlsx  studio records as Excel (--read r.xlsx --table materials)
+fdesigner library search lace     the digital library (add FILE --license CC0, check)
+fdesigner base-model Jane -o j.obj  faceless mannequin from a measurement profile
 fdesigner backup                  back up your work now (--on nightly, --list, --restore FILE)
 ```
 

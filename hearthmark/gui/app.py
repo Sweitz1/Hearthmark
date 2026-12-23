@@ -569,6 +569,7 @@ class MainWindow(QMainWindow):
         tb.addAction(r)
         tb.addSeparator()
         act("Camera", self.open_camera).setToolTip("Measure a photo to true size, or read a fabric's colour")
+        act("Records", self.open_records).setToolTip("Materials bought, suppliers, what is left, and the library")
         act("Versions", self.open_versions).setToolTip("Compare with an earlier save, and bring one back")
         act("My machines", self.open_machines)
         act("Add-ons and AI", self.open_addons)
@@ -764,6 +765,12 @@ class MainWindow(QMainWindow):
             self.dirty = False
             self.open_pattern(out[0])
         return out
+
+    def open_records(self):
+        from .records_dialog import RecordsDialog
+        dlg = RecordsDialog(self)
+        dlg.exec()
+        return dlg
 
     def open_versions(self):
         from .versions_dialog import VersionsDialog

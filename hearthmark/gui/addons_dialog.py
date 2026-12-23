@@ -53,6 +53,12 @@ class AddonsDialog(QDialog):
         self.pc_note = QLabel("On the PC, run fdesigner share-ai first.")
         self.pc_note.setWordWrap(True)
         lay.addWidget(self.pc_note)
+        from PySide6.QtWidgets import QCheckBox
+        from .. import privacy
+        self.keep_scans = QCheckBox("Keep a private copy of body scans (off: only the measurements are kept)")
+        self.keep_scans.setChecked(privacy.keep_scans())
+        self.keep_scans.toggled.connect(privacy.set_keep_scans)
+        lay.addWidget(self.keep_scans)
         bk = QHBoxLayout()
         bk.addWidget(QLabel("Backups of your work:"))
         now = QPushButton("Back up now")

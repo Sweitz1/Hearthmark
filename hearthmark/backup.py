@@ -27,7 +27,7 @@ def run(target=None, now=None, keep=KEEP):
     if not os.path.isdir(src):
         raise FileNotFoundError("Nothing to back up yet: %s does not exist." % src)
     target = target or default_target()
-    os.makedirs(target, exist_ok=True)
+    os.makedirs(target, mode=0o700, exist_ok=True)
     stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d_%H%M%S")
     out = os.path.join(target, "fdesigner-%s.tar.gz" % stamp)
     tmp = out + ".part"
@@ -37,6 +37,7 @@ def run(target=None, now=None, keep=KEEP):
         return None if len(parts) > 1 and parts[1] in SKIP_DIRS else ti
     with tarfile.open(tmp, "w:gz") as tar:
         tar.add(src, arcname=os.path.basename(src), filter=skip)
+    os.chmod(tmp, 0o600)                   # backups hold measurements and records: yours only
     os.replace(tmp, out)
     for old in sorted(glob.glob(os.path.join(target, "fdesigner-*.tar.gz")))[:-keep]:
         os.remove(old)                     # only our own dated backups are ever removed

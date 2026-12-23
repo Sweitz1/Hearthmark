@@ -70,6 +70,10 @@ class MeasurementsDialog(QDialog):
             self.chart.addItem(label, k)
         self.chart.setCurrentIndex(max(0, self.chart.findData(profile.get("chart", "women"))))
         row.addWidget(self.chart)
+        bm = QPushButton("Save the base model...")
+        bm.setToolTip("A plain mannequin made from these measurements: no face and no scan detail")
+        bm.clicked.connect(lambda: self.save_base_model())
+        row.addWidget(bm)
         fill = QPushButton("Start from the nearest size")
         fill.clicked.connect(self.fill_nearest)
         row.addWidget(fill)
@@ -188,11 +192,31 @@ class MeasurementsDialog(QDialog):
         self.estimated = set(est)
         self.set_measures(m)
         notes.append("%d measured, %d estimated (marked)." % (len(got), len(est)))
+        from .. import privacy
+        self.p["scan"] = privacy.scan_note(path)
+        if privacy.keep_scans():
+            privacy.keep_copy(path, self.name.text().strip() or self.p["name"])
+            notes.append("A private copy of the scan is in Measurements/Scans.")
+        else:
+            notes.append(privacy.NOTE)
         self.source.setText(" ".join(notes))
-        self.p["scan"] = os.path.basename(path)
         return m
 
+    def save_base_model(self, path=None):
+        """The faceless mannequin for these measurements, as OBJ or STL."""
+        from .. import privacy
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(self, "Save the base model", os.path.expanduser(
+                "~/%s base model.obj" % sewing._safe(self.name.text().strip() or "Person")),
+                "OBJ for Blender and 3D programs (*.obj);;STL to 3D-print a dress form (*.stl)")
+        if not path:
+            return None
+        return privacy.write_base_model(self.measures(), path)
+
     def _save(self):
+        scan_was = str(self.p.get("scan") or "")
+        if scan_was and not scan_was.startswith(("3D scan", "scanner report")):
+            self.p["scan"] = "a scan"              # older profiles kept the scan's file name
         self.p["name"] = self.name.text().strip() or self.p["name"]
         self.p["units"] = self.u
         self.p["chart"] = self.chart.currentData()

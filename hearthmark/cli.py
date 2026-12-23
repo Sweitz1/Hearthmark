@@ -235,6 +235,47 @@ def cmd_aipparel(a):
     return 0
 
 
+def cmd_records(a):
+    from . import records
+    con = records.connect()
+    if a.export:
+        print("Saved %s" % records.export_xlsx(con, a.export))
+    if a.read:
+        added, updated = records.import_table(con, a.table, a.read)
+        print("%s: %d added, %d updated. Nothing was deleted." % (a.table, added, updated))
+    low = records.low_stock(con)
+    for m in low:
+        print("LOW  %s %s: %g %s left (warn below %g)" % (m["kind"], m["name"], m["left"], m["unit"], m["low_alert"]))
+    for kind, total in records.spending(con):
+        print("     spent on %-12s %.2f this year" % (kind, total))
+    if not low and not a.export and not a.read:
+        print("Records: %s (open Records in the app to add materials and purchases)" % records.db_path())
+    return 0
+
+
+def cmd_library(a):
+    from . import records
+    con = records.connect()
+    if a.action == "add":
+        rid = records.library_add(con, a.what, source=a.source or "", license=a.license or "", tags=a.tags or "")
+        print("Added as No. %d." % rid)
+    elif a.action == "check":
+        for lvl, line in records.library_check(con):
+            print({"ok": "OK   ", "check": "CHECK", "stop": "STOP "}[lvl] + " " + line)
+    else:
+        for r in records.library_search(con, a.what or ""):
+            print("%4d  %-10s %-36s %s" % (r["id"], r["kind"], r["title"][:36], r["license"] or "(no licence)"))
+    return 0
+
+
+def cmd_base_model(a):
+    from . import privacy, sewing
+    p = sewing.load_profile(a.profile)
+    print("Saved %s: a plain mannequin from %s's measurements (no face, no scan data)." % (
+        privacy.write_base_model(p["measures"], a.output), p["name"]))
+    return 0
+
+
 def cmd_threads(a):
     from . import inventory, stitches
     from .model import Design
@@ -382,6 +423,22 @@ def main(argv=None):
     ap.add_argument("--to", help="folder for the new patterns (default ~/Fdesigner/AI patterns)")
     ap.add_argument("--yes", action="store_true")
     ap.set_defaults(func=cmd_aipparel)
+    rc = sub.add_parser("records", help="Materials bought, what is left, spending; Excel in and out")
+    rc.add_argument("--export", metavar="FILE.xlsx")
+    rc.add_argument("--read", metavar="FILE.xlsx", help="read a sheet back (adds and updates, never deletes)")
+    rc.add_argument("--table", default="materials", choices=["materials", "purchases", "suppliers", "used", "library"])
+    rc.set_defaults(func=cmd_records)
+    lb = sub.add_parser("library", help="Digital library: add a file, search, or check licences")
+    lb.add_argument("action", choices=["add", "search", "check"])
+    lb.add_argument("what", nargs="?", help="file to add, or words to search for")
+    lb.add_argument("--source")
+    lb.add_argument("--license")
+    lb.add_argument("--tags")
+    lb.set_defaults(func=cmd_library)
+    bm = sub.add_parser("base-model", help="A faceless mannequin from a measurement profile (OBJ or STL)")
+    bm.add_argument("profile")
+    bm.add_argument("-o", "--output", required=True)
+    bm.set_defaults(func=cmd_base_model)
     th = sub.add_parser("threads", help="Thread each needle needs, checked against My threads, with the cost")
     th.add_argument("design", help="a .hmk design")
     th.add_argument("--use", action="store_true", help="take the thread used off your spools")
